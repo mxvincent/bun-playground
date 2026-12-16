@@ -4,8 +4,8 @@ import { ComparisonFilter, Pagination, Sort } from '@package/query-params'
 import { useDatabaseContext, useDatabaseTransaction } from '#test-helpers/database'
 import { type AuthorRecord, type DateContainerRecord, factories } from '#test-helpers/factories'
 import { authors, dateContainers } from '#test-helpers/schema'
-import { DrizzleInvalidCursorError } from './errors/invalid-cursor'
-import { DrizzleCursorPager } from './pagination'
+import { DrizzleInvalidCursorError } from '../errors/invalid-cursor'
+import { DrizzleCursorPager } from './cursor-pager'
 
 // Drizzle's PgSelectBase removes `.where()` from the return type after it's called,
 // making it incompatible with the recursive `DrizzleQuery` type. The runtime behavior

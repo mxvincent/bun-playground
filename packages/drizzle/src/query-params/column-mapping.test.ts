@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test'
 import { ComparisonFilter, type Filter, LogicalFilter, Pagination, Sort } from '@package/query-params'
 import { QueryStringParameterValidationError } from '@package/query-params-serializer'
 import { integer, PgDialect, pgTable, text, uuid } from 'drizzle-orm/pg-core'
-import { DrizzleUnsupportedFilterError } from './errors/unsupported-filter'
-import type { ColumnMapping } from './query-params'
+import { DrizzleUnsupportedFilterError } from '../errors/unsupported-filter'
+import type { ColumnMapping } from './column-mapping'
 import {
 	isMappedColumn,
 	parseAndValidateQueryParameters,
@@ -11,7 +11,7 @@ import {
 	transformFilters,
 	validateSort,
 	validateSorts
-} from './query-params'
+} from './column-mapping'
 
 type TestKey = 'id' | 'name' | 'age'
 

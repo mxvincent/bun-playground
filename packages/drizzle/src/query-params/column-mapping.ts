@@ -14,7 +14,7 @@ import { parseFilters, parseSorts, QueryStringParameterValidationError } from '@
 import type { PgColumn } from 'drizzle-orm/pg-core'
 import * as SQLCondition from 'drizzle-orm/sql/expressions/conditions'
 import { type SQL, sql } from 'drizzle-orm/sql/sql'
-import { DrizzleUnsupportedFilterError } from './errors/unsupported-filter'
+import { DrizzleUnsupportedFilterError } from '../errors/unsupported-filter'
 
 export type ColumnMapping<T extends string = string> = Record<T, PgColumn>
 
