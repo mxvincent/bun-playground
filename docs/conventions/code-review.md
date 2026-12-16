@@ -70,23 +70,26 @@ MUST be justified in the pull request.
 A pull request, or each pull request of a stack, goes through rounds of review. Agents run them; the
 author of the pull request drives them and merges.
 
-1. **Review.** Two reviewers read the whole pull request, each through every pass: one on Sonnet,
-   and one on Fable that reads the passes in the reverse order. A reviewer MUST run on another model
-   than the author of the code, which runs on Opus. They work in parallel and
-   independently: neither sees the findings of the other. A reviewer does not raise again a problem
-   that already has a review thread. From the second round, one agent per open thread runs at the
-   same time as the reviewers. It reads the reply of the author and the code, and says whether the
-   thread is settled: its fix resolves the finding, or the reason to decline holds. Otherwise it
-   states the point that is still wrong.
-2. **Verification.** One verifier reads the findings of both reviewers. It keeps a finding raised
-   twice once, then checks each finding against the code. It keeps a finding only when it can name
-   the input or state that triggers it and check that the stated result is the actual one. The
-   verifier MUST NOT add a finding of its own.
-3. **Publication.** The verifier resolves each open thread on which no agent raised a point. On the
-   other threads, it replies with the point. It posts the other kept findings on GitHub as one
-   review per pull request, one inline comment per finding, in the [format below](#comments). GitHub does not let the author of a
+1. **Review.** Two reviewers read each pull request, each through every pass: one on Sonnet, and
+   one on Fable that reads the passes in the reverse order. A reviewer MUST run on another model
+   than the author of the code, which runs on Opus. They work in parallel and independently: neither
+   sees the findings of the other. A reviewer does not raise again a problem that already has a
+   review thread. The first round reads the whole pull request. The next rounds read only the fix
+   commit of the previous round; a pull request without one is not reviewed again.
+2. **Verification.** One verifier per stack reads the findings of every reviewer of every pull
+   request. It keeps a problem raised twice once, also across pull requests, then checks each
+   finding against the code. It keeps a finding only when it can name the input or state that
+   triggers it and check that the stated result is the actual one. The verifier MUST NOT add a
+   finding of its own. For each kept finding, it chooses the pull request where the fix belongs: the
+   lowest layer that introduced the code at fault, which is not always the layer where it was
+   raised.
+3. **Publication.** The verifier posts the kept findings on GitHub as one review per pull request,
+   in the [format below](#comments): an inline comment when the line is in the diff of that pull
+   request, otherwise a paragraph in the body of the review. GitHub does not let the author of a
    pull request approve it or request changes on it, so the review is posted as a comment
-   (`event: COMMENT`); the `blocker:` prefix carries the severity.
+   (`event: COMMENT`); the `blocker:` prefix carries the severity. It also reads the reply of the
+   author on each open thread and the code: it resolves a settled thread (the fix resolves the
+   finding, or the reason to decline holds), and replies with the point still wrong on the others.
 4. **Answer.** The author answers every comment. A blocker MUST be fixed. A suggestion is fixed or
    declined with a reason. A question gets an answer.
 5. **Next round or merge.**
@@ -105,8 +108,12 @@ The release pull request is out of these rounds: the repository admin merges it 
 ### Run by the local agent
 
 The `review-stack` workflow (`.claude/workflows/review-stack.js`) runs these rounds on a pull
-request or a stack, until it is ready to merge, and runs in parallel every step that does not
-depend on another. No workflow merges. The `deliver` workflow (`.claude/workflows/deliver.js`) starts from the need: it
+request or a stack, until it is ready to merge. The reviewers of all pull requests run in parallel;
+one agent verifies and publishes for the whole stack. One author agent answers a round for the whole
+stack, in one worktree of its own: it fixes the layers bottom to top, rebasing each layer on the one
+below as it goes, so it sees a conflict when it creates it and tests each layer on its real base.
+Then it pushes every changed layer, replies in the threads and removes its worktree, in one command.
+No workflow merges. The `deliver` workflow (`.claude/workflows/deliver.js`) starts from the need: it
 creates the issues, implements them, opens the pull requests and runs `review-stack` on each stack.
 The agent hands back to the author when a finding needs a product decision, when a conflict or a red
 check resists a fix, or when a third round still raises a blocker.
@@ -122,4 +129,4 @@ check resists a fix, or when a third round still raises a blocker.
   - `suggestion:` an improvement or a SHOULD rule. The author decides.
   - `question:` the reviewer needs an answer before judging.
 - The author answers every comment, with a fix or a reason. In the next round, the verifier resolves
-  the thread unless an agent raised a point on it; when no round follows, the author resolves it (see [Rounds](#rounds)).
+  the thread once it is settled; when no round follows, the author resolves it (see [Rounds](#rounds)).
