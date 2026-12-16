@@ -7,8 +7,7 @@ export const meta = {
 	phases: [
 		{ title: 'Discover', detail: 'pull requests, branches and bases, bottom to top' },
 		{ title: 'Review', detail: 'two independent reviewers per pull request, and a check of the open threads' },
-		{ title: 'Verify', detail: 'one verifier per pull request removes the duplicates and checks each finding' },
-		{ title: 'Publish', detail: 'one GitHub review per pull request' },
+		{ title: 'Verify', detail: 'one verifier per pull request removes the duplicates, checks each finding and publishes the review' },
 		{ title: 'Fix', detail: 'one agent per pull request, each in its own worktree' },
 		{ title: 'Apply', detail: 'fix commits applied bottom to top, then pushed' },
 	],
@@ -79,13 +78,10 @@ const VERDICTS = {
 				required: ['index', 'confirmed', 'reason'],
 			},
 		},
+		reviewUrl: { type: ['string', 'null'], description: 'URL of the posted review; null when no finding was kept' },
+		comments: { type: 'integer', description: 'Inline comments posted' },
 	},
-	required: ['verdicts'],
-}
-const PUBLISHED = {
-	type: 'object',
-	properties: { reviewUrl: { type: 'string' }, comments: { type: 'integer' } },
-	required: ['reviewUrl', 'comments'],
+	required: ['verdicts', 'reviewUrl', 'comments'],
 }
 const FIXED = {
 	type: 'object',
@@ -200,15 +196,23 @@ and do not raise new findings. Count the threads left open, and among them the o
 	)
 }
 
-// One verifier per pull request removes the duplicates of the two reviews and checks each finding. A group of duplicates
-// becomes one finding, raised by every reviewer of the group. A finding without a confirmed verdict is dropped.
-async function verify(pr, findings) {
+// One verifier per pull request removes the duplicates of the two reviews, checks each finding, and publishes the kept ones.
+// A group of duplicates becomes one finding, raised by every reviewer of the group. A finding without a confirmed verdict is
+// dropped.
+async function verify(pr, findings, round) {
 	const result = await agent(
-		`You verify the findings of two independent reviews of ${describe(pr)}. First, when several findings describe the same \
-problem, choose one of them, the clearer with the higher severity, and set duplicateOf on the others to its index. Then check \
-each other finding against the code. Confirm a finding only when you can name the input or state that triggers it and check from \
-the code that the stated result is the actual one. When unsure, do not confirm. Do not report other problems. Return one verdict \
-per finding, with its index. ${READ_ONLY}\n\n${JSON.stringify(
+		`You verify the findings of two independent reviews of ${describe(pr)}, then publish the ones you keep.\n
+1. When several findings describe the same problem, choose one of them, the clearer with the higher severity, and set duplicateOf \
+on the others to its index.
+2. Check each other finding against the code. Confirm a finding only when you can name the input or state that triggers it and \
+check from the code that the stated result is the actual one. When unsure, do not confirm. Do not report other problems.
+3. When you confirm at least one finding, post one review on the pull request with exactly the confirmed findings that are not \
+duplicates: one inline comment each, at their file and line, with their body as given, on the head commit (\`gh pr view \
+${pr.number} --json headRefOid\`). Use \`gh api repos/{owner}/{repo}/pulls/${pr.number}/reviews\` with \`event: COMMENT\`: \
+GitHub does not let the author request changes on their own pull request. The review body says "Review round ${round}" and \
+counts the findings per severity. When you confirm none, post nothing.\n
+Do not change the working tree and do not check out a branch: read files with \`git show origin/<branch>:<path>\` after \
+\`git fetch origin\`. Return one verdict per finding, with its index, and the review you posted.\n\n${JSON.stringify(
 			findings.map((f, index) => ({ index, ...f })),
 			null,
 			2,
@@ -236,18 +240,10 @@ per finding, with its index. ${READ_ONLY}\n\n${JSON.stringify(
 	reviewed.push(...groups)
 	const kept = groups.filter((f) => f.kept).map(({ kept: _, ...finding }) => finding)
 	if (!result) log(`#${pr.number}: the verifier did not return; every finding dropped`)
+	// No verdict is not a clean review: the round hands back to the author
+	const published = Boolean(result) && (!kept.length || (Boolean(result.reviewUrl) && result.comments === kept.length))
 	log(`#${pr.number}: ${kept.length} of ${findings.length} findings kept, ${findings.filter((_, i) => primary(i) !== i).length} duplicates`)
-	return kept
-}
-
-function publish(pr, findings, round) {
-	return agent(
-		`Post one review on ${describe(pr)} with these findings, one inline comment each, at their file and line, on the head \
-commit (\`gh pr view ${pr.number} --json headRefOid\`). Use \`gh api repos/{owner}/{repo}/pulls/${pr.number}/reviews\` with \
-\`event: COMMENT\`: GitHub does not let the author request changes on their own pull request. The review body says "Review round \
-${round}" and counts the findings per severity. Post each comment body as given.\n\n${JSON.stringify(findings, null, 2)}`,
-		{ phase: 'Publish', label: `publish:#${pr.number}`, schema: PUBLISHED, effort: 'low' },
-	)
+	return { findings: kept, published }
 }
 
 function fix(pr, round) {
@@ -323,11 +319,7 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 			])
 			return { findings: findings || [], threads: threads || { openThreads: 1, openBlockers: 1 } }
 		},
-		async (r, pr) => ({ ...r, findings: r.findings.length ? await verify(pr, r.findings) : [] }),
-		async (r, pr) => {
-			if (!r.findings.length) return { ...r, published: true }
-			return { ...r, published: Boolean(await publish(pr, r.findings, round)) }
-		},
+		async (r, pr) => (r.findings.length ? { ...r, ...(await verify(pr, r.findings, round)) } : { ...r, published: true }),
 	)
 
 	prs.forEach((pr, i) => {
