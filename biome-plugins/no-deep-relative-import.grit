@@ -1,0 +1,11 @@
+// workspace-structure.md: a relative import climbs one level at most. Beyond `../`, use the `#` alias.
+language js
+
+JsModuleSource() as $source where {
+	$source <: r"['\"]\.\./\.\./.*",
+	register_diagnostic(
+		span = $source,
+		message = "A relative import MUST NOT climb more than one level: use the # alias. See docs/conventions/workspace-structure.md#imports.",
+		severity = "error"
+	)
+}

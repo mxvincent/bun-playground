@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { Duration } from 'cdk8s'
 import { App } from 'cdk8s/lib/app'
-import { defineNamespace, type WorkloadNamespaceOptions } from '../../helpers/namespace'
-import { ArgoCDAnnotation, ArgocdHook, ArgocdHookDeletePolicy } from '../../plugins/argocd'
-import { ExternalSecret } from '../../plugins/external-secret'
-import { ReloaderAnnotation } from '../../plugins/reloader'
-import { pinRevision } from '../../testing'
+import { defineNamespace, type WorkloadNamespaceOptions } from '#helpers/namespace'
+import { ArgoCDAnnotation, ArgocdHook, ArgocdHookDeletePolicy } from '#plugins/argocd'
+import { ExternalSecret } from '#plugins/external-secret'
+import { ReloaderAnnotation } from '#plugins/reloader'
+import { pinRevision } from '#testing'
 import { Job, type JobOptions } from './job'
 
 type Manifest = {

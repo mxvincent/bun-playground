@@ -20,6 +20,9 @@
 			"default": "./testing.ts"
 		}
 	},
+	"imports": {
+		"#*": "./*.ts"
+	},
 	"scripts": {
 		"import-api-resources": "bun scripts/import-crds.ts",
 		"lint:check": "biome lint .",

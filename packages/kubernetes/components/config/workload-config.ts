@@ -4,10 +4,10 @@ import {
 	ExternalSecret,
 	ExternalSecretSpecTargetCreationPolicy,
 	ExternalSecretSpecTargetTemplateEngineVersion
-} from '../../crds/external-secrets.io'
-import { KubernetesConfigAlreadyGeneratedError } from '../../errors/config-already-generated'
-import type { Context } from '../../helpers/context'
-import { EXTERNAL_SECRET_REFRESH_INTERVAL, ExternalSecretRef } from '../../plugins/external-secret'
+} from '#crds/external-secrets.io'
+import { KubernetesConfigAlreadyGeneratedError } from '#errors/config-already-generated'
+import type { Context } from '#helpers/context'
+import { EXTERNAL_SECRET_REFRESH_INTERVAL, ExternalSecretRef } from '#plugins/external-secret'
 
 export type JSONLike<T> = T | { [x: string]: JSONLike<T> } | Array<JSONLike<T>>
 export type ConfigFileContent = JSONLike<boolean | number | string | ExternalSecretRef>

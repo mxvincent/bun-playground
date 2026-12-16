@@ -297,5 +297,9 @@
 			"plugins": ["./biome-plugins/no-throw-error.grit"]
 		}
 	],
-	"plugins": ["./biome-plugins/no-exported-function-declaration.grit", "./biome-plugins/no-vague-type-suffix.grit"]
+	"plugins": [
+		"./biome-plugins/no-deep-relative-import.grit",
+		"./biome-plugins/no-exported-function-declaration.grit",
+		"./biome-plugins/no-vague-type-suffix.grit"
+	]
 }

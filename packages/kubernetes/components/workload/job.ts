@@ -1,7 +1,7 @@
 import type { Duration } from 'cdk8s'
 import { Job as CDKJob, RestartPolicy } from 'cdk8s-plus-37'
-import type { ComponentContext } from '../../helpers/context'
-import { ArgoCDAnnotation, ArgocdHook, ArgocdHookDeletePolicy } from '../../plugins/argocd'
+import type { ComponentContext } from '#helpers/context'
+import { ArgoCDAnnotation, ArgocdHook, ArgocdHookDeletePolicy } from '#plugins/argocd'
 import { WorkloadComponent, type WorkloadComponentOptions, type WorkloadSettings } from '../workload-component'
 
 export interface JobOptions extends WorkloadComponentOptions {

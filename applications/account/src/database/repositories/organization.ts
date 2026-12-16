@@ -15,7 +15,7 @@ import * as SQLCondition from 'drizzle-orm/sql/expressions/conditions'
 import { database } from '#database/client'
 import { organization, organizationParameters } from '#database/schemas/organizations'
 import { tables } from '#database/tables'
-import { ResourceNotWrittenError } from '../../errors'
+import { ResourceNotWrittenError } from '#errors'
 
 type OrganizationParameters = KeyOf<typeof organizationParameters>
 

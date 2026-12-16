@@ -3,9 +3,9 @@ import {
 	ExternalSecret,
 	type ExternalSecretSpecDataRemoteRef,
 	ExternalSecretSpecTargetCreationPolicy
-} from '../../crds/external-secrets.io'
-import type { Context } from '../../helpers/context'
-import { EXTERNAL_SECRET_REFRESH_INTERVAL, type ExternalSecretRef } from '../../plugins/external-secret'
+} from '#crds/external-secrets.io'
+import type { Context } from '#helpers/context'
+import { EXTERNAL_SECRET_REFRESH_INTERVAL, type ExternalSecretRef } from '#plugins/external-secret'
 
 export type EnvironmentValue = string | ExternalSecretRef
 
