@@ -122,6 +122,13 @@ creates the issues, implements them, opens the pull requests and runs `review-st
 The agent hands back to the author when a pull request misses a review, when a finding needs a product
 decision, when a conflict or a red check resists a fix, or when a third round still raises a blocker.
 
+After a run, before the approval, the agent posts a summary on each pull request of the stack: the
+findings of each round, and the time and the tokens of each step, with the same data as JSON in an
+HTML comment marked `review-stack-metrics`, to compute metrics across runs. A workflow script cannot
+read the clock nor the usage of its agents, so `bun scripts/workflow-report.ts <transcript directory>
+<output file>` builds the summary from the transcripts and the result of the run; the Workflow tool
+gives both paths.
+
 ## Comments
 
 - Comments MUST be in English (see [commits-and-branches.md](./commits-and-branches.md#language)).

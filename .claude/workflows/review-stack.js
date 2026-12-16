@@ -168,7 +168,7 @@ const stack = await agent(
 Set isStack when there are several pull requests or the branch is in a gh stack. Set problem when a pull request is not open, \
 when the working tree is not clean (\`git status --porcelain\`), or when a base is neither \`main\`, nor the branch of \
 the pull request below it, nor the head branch of an open pull request.`,
-	{ phase: 'Discover', schema: STACK, effort: 'low', model: 'haiku' },
+	{ phase: 'Discover', label: 'discover', schema: STACK, effort: 'low', model: 'haiku' },
 )
 if (!stack || stack.problem || !stack.prs.length) {
 	return { handBack: stack?.problem || 'No pull request found' }
@@ -190,7 +190,7 @@ const REVIEWERS = [{ model: 'fable', passes: PASSES }]
 // Round 1 reviews the whole pull request. From the second round, the reviewers read only what the previous round changed in
 // the layer: its fix commit, and the resolution of a rebase conflict, which lands in the commits of the layer, not in its fix
 // commit. The rest was reviewed already, and reading it again raises new suggestions on code that did not change.
-async function review(pr, changes) {
+async function review(pr, changes, round) {
 	const read = [
 		changes?.fixCommit && `its fix commit of the previous round (\`git show ${changes.fixCommit}\`)`,
 		changes?.rangeDiff && `how the previous round resolved a conflict when it rebased the layer (\`git range-diff ${changes.rangeDiff}\`)`,
@@ -206,7 +206,7 @@ docs/conventions/code-review.md, in this order: ${reviewer.passes.join(', ')}. G
 Read the surrounding code where you need it. Report only findings that follow the "Comments" section: a line of the head of the \
 pull request inside a hunk of its diff, a concrete case, a severity. Do not raise what CI checks, nor a problem that already has \
 a review thread on the pull request (GraphQL \`reviewThreads\`). ${READ_ONLY}`,
-			{ phase: 'Review', label: `review:#${pr.number}:${i + 1}:${reviewer.model}${attempt ? ':retry' : ''}`, schema: FINDINGS, model: reviewer.model },
+			{ phase: 'Review', label: `review:r${round}:#${pr.number}:${i + 1}:${reviewer.model}${attempt ? ':retry' : ''}`, schema: FINDINGS, model: reviewer.model },
 		)
 	// A reviewer that does not return runs once more: the next rounds read only the fix commits, so they do not make up for it
 	const reviews = await parallel(REVIEWERS.map((reviewer, i) => async () => (await run(reviewer, i, 0)) || run(reviewer, i, 1)))
@@ -287,8 +287,18 @@ Do not change the working tree and do not check out a branch: read files with \`
 	const published = Boolean(result) && posted === kept.length
 	const moved = kept.filter((f) => f.target !== f.pr).length
 	log(`Round ${round}: ${kept.length} of ${findings.length} findings kept, ${moved} moved to another layer, ${open.length} threads open`)
+	const bySeverity = (list) => Object.fromEntries(['blocker', 'suggestion', 'question'].map((s) => [s, list.filter((f) => f.severity === s).length]))
 	return {
 		published,
+		// The findings of the round, for the summary posted on the pull requests (docs/conventions/code-review.md#run-by-the-local-agent)
+		stats: {
+			raised: findings.length,
+			duplicates: findings.length - groups.length,
+			kept: bySeverity([...kept, ...points]),
+			moved,
+			threadsResolved: (result?.threads || []).filter((t) => t.resolved).length,
+			threadsOpen: open.length,
+		},
 		blockers: kept.filter((f) => f.severity === 'blocker').length + openBlockers,
 		toAnswer: kept.length + open.length,
 		touched: new Set([...kept.flatMap((f) => [f.target, f.pr]), ...open.map((t) => t.pr)]),
@@ -355,13 +365,14 @@ function reviewerStats() {
 	})
 }
 let clean = false
+const rounds = [] // what each round found and did: the findings of the summary
 let changed = new Map() // what the previous round changed in each layer: its fix commit, its conflict resolution
 
 for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 	log(`Round ${round}`)
 	// From the second round, a layer that the previous round did not change gets no reviewer
 	const reviewedPrs = round === 1 ? prs : prs.filter((pr) => changed.has(pr.number))
-	const results = (await parallel(reviewedPrs.map((pr) => () => review(pr, changed.get(pr.number))))).map(
+	const results = (await parallel(reviewedPrs.map((pr) => () => review(pr, changed.get(pr.number), round)))).map(
 		(r, i) => r || { pr: reviewedPrs[i].number, found: [], missing: REVIEWERS.map((reviewer) => reviewer.model) },
 	)
 	// Without its review, a pull request with no finding is not a clean one
@@ -371,6 +382,8 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 		break
 	}
 	const submitted = await submitReview(results.flatMap((r) => r.found), round)
+	const summary = { round, reviewed: reviewedPrs.map((pr) => pr.number), ...submitted.stats, fixed: [] }
+	rounds.push(summary)
 	if (!submitted.published) {
 		handBack.push(`Round ${round}: the review was not published`)
 		break
@@ -396,6 +409,7 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 	if (fixed.problem || !fixed.pushed) handBack.push(`Round ${round}: ${fixed.problem || 'the fixes were not pushed'}`)
 	if (handBack.length) break
 	changed = new Map(fixed.layers.filter((l) => l.fixCommit || l.rangeDiff).map((l) => [l.pr, l]))
+	summary.fixed = [...changed.keys()]
 	clean = !submitted.blockers
 }
 
@@ -403,4 +417,4 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 
 const reviewers = reviewerStats()
 for (const r of reviewers) log(`Reviewer ${r.reviewer}: ${r.kept} of ${r.raised} kept, ${r.keptAlone} alone, missed ${JSON.stringify(r.missedByPass)}`)
-return { ready: clean && !handBack.length, handBack, reviewers }
+return { ready: clean && !handBack.length, handBack, prs: prs.map((pr) => pr.number), rounds, reviewers }
