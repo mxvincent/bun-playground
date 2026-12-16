@@ -1,5 +1,5 @@
 import { integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { timestampColumnOptions } from '../src/schema'
+import { timestampColumnOptions } from '../src/schema/column'
 
 export const authors = pgTable('author', {
 	id: uuid('id').primaryKey().defaultRandom(),

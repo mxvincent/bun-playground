@@ -6,42 +6,12 @@ import {
 	isLogicalFilter,
 	isNullComparisonFilter,
 	isValueComparisonFilter,
-	LogicalOperator,
-	Pagination,
-	type Sort
+	LogicalOperator
 } from '@package/query-params'
-import { parseFilters, parseSorts, QueryStringParameterValidationError } from '@package/query-params-serializer'
-import type { PgColumn } from 'drizzle-orm/pg-core'
 import * as SQLCondition from 'drizzle-orm/sql/expressions/conditions'
 import { type SQL, sql } from 'drizzle-orm/sql/sql'
-import { DrizzleUnsupportedFilterError } from './errors/unsupported-filter'
-
-export type ColumnMapping<T extends string = string> = Record<T, PgColumn>
-
-export const isMappedColumn = <Key extends string>(
-	sort: Sort,
-	columnAliases: ColumnMapping<Key>
-): sort is Sort<Key> => {
-	return sort.path in columnAliases
-}
-
-export const validateSort = <Key extends string>(sort: Sort, columnMapping: ColumnMapping<Key>): Sort<Key> => {
-	if (!isMappedColumn(sort, columnMapping)) {
-		throw new QueryStringParameterValidationError('Invalid sort', [sort.toString()])
-	}
-	return sort as Sort<Key>
-}
-
-export const validateSorts = <Key extends string>(sorts: Sort[], columnMapping: ColumnMapping<Key>): Sort<Key>[] => {
-	const invalidSorts = sorts.filter((sort) => !isMappedColumn(sort, columnMapping))
-	if (invalidSorts.length) {
-		throw new QueryStringParameterValidationError(
-			'Invalid sort',
-			invalidSorts.map((sort) => sort.toString())
-		)
-	}
-	return sorts as Sort<Key>[]
-}
+import { DrizzleUnsupportedFilterError } from '../errors/unsupported-filter'
+import type { ColumnMapping } from './types'
 
 export const transformFilter = <Key extends string>(filter: Filter<Key>, columns: ColumnMapping<Key>): SQL => {
 	if (isLogicalFilter(filter)) {
@@ -101,45 +71,4 @@ export const transformFilters = <Key extends string>(
 	columnMapping: ColumnMapping<Key>
 ): SQL[] => {
 	return filters ? filters.map((filter) => transformFilter(filter, columnMapping)) : []
-}
-
-const validateFilters = <Key extends string>(filters: Filter[], columns: ColumnMapping<Key>): Filter<Key>[] => {
-	for (const filter of filters) {
-		if (isLogicalFilter(filter)) {
-			validateFilters(filter.filters, columns)
-		} else {
-			if (filter.path in columns) {
-				continue
-			}
-			throw new QueryStringParameterValidationError('Invalid filter', [filter.toString()])
-		}
-	}
-	return filters as Filter<Key>[]
-}
-
-export const parseAndValidateQueryParameters = <Key extends string>(
-	query: {
-		sorts?: string | string[]
-		filters?: string | string[]
-		size?: number
-		after?: string
-		before?: string
-	},
-	options: {
-		defaultSort: Sort<Key>
-		defaultPaginationSize: number
-		columnMapping: ColumnMapping<Key>
-	}
-): {
-	pagination: Pagination
-	filters: Filter<Key>[]
-	sorts: Sort<Key>[]
-} => {
-	const filters = parseFilters(query.filters ?? [])
-	const sorts = query.sorts ? parseSorts(query.sorts) : [options.defaultSort]
-	return {
-		pagination: Pagination.take(query.size ?? options.defaultPaginationSize, query.after),
-		filters: validateFilters(filters, options.columnMapping),
-		sorts: validateSorts(sorts, options.columnMapping)
-	}
 }
