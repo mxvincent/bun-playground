@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'bun:test'
-import { Pagination, Sort } from '@package/query-params'
+import { describe, expect, test } from 'bun:test'
+import { ComparisonFilter, LogicalFilter, Pagination, Sort } from '@package/query-params'
 import { QueryStringParameterValidationError } from '@package/query-params-serializer'
-import { columnMapping } from '#test-helpers/column-mapping'
+import { columnMapping, type TestKey } from '#test-helpers/column-mapping'
 import { parseAndValidateQueryParameters } from './parse'
 
 describe('parseAndValidateQueryParameters()', () => {
-	it('should parse and validate with default options', () => {
+	test('applies the default sort and an empty filter list', () => {
 		const result = parseAndValidateQueryParameters(
 			{},
 			{
@@ -19,7 +19,7 @@ describe('parseAndValidateQueryParameters()', () => {
 		expect(result.sorts).toEqual([Sort.asc('id')])
 	})
 
-	it('should use custom pagination size', () => {
+	test('takes the page size from the query', () => {
 		const result = parseAndValidateQueryParameters(
 			{ size: 25 },
 			{
@@ -31,7 +31,7 @@ describe('parseAndValidateQueryParameters()', () => {
 		expect(result.pagination.size).toBe(25)
 	})
 
-	it('should parse cursor from after parameter', () => {
+	test('takes the cursor from the after parameter', () => {
 		const result = parseAndValidateQueryParameters(
 			{ after: 'cursor-value' },
 			{
@@ -43,7 +43,7 @@ describe('parseAndValidateQueryParameters()', () => {
 		expect(result.pagination.cursor).toBe('cursor-value')
 	})
 
-	it('should throw for invalid sort paths', () => {
+	test('rejects a sort on an unmapped path', () => {
 		expect(() =>
 			parseAndValidateQueryParameters(
 				{ sorts: 'asc(unknown)' },
@@ -62,10 +62,43 @@ describe('parseAndValidateQueryParameters()', () => {
 		)
 	})
 
-	it('should throw for invalid filter paths', () => {
+	test('rejects a filter on an unmapped path', () => {
 		expect(() =>
 			parseAndValidateQueryParameters(
 				{ filters: 'equal(unknown,dmFsdWU)' },
+				{
+					defaultSort: Sort.asc('id'),
+					defaultPaginationSize: 10,
+					columnMapping
+				}
+			)
+		).toThrow(
+			expect.objectContaining({
+				constructor: QueryStringParameterValidationError,
+				message: 'Invalid filter',
+				errors: ['equal:unknown']
+			})
+		)
+	})
+
+	test('returns the filters when every path is mapped', () => {
+		const result = parseAndValidateQueryParameters(
+			{ filters: 'and(equal(name,dmFsdWU),null(age))' },
+			{
+				defaultSort: Sort.asc<TestKey>('id'),
+				defaultPaginationSize: 10,
+				columnMapping
+			}
+		)
+		expect(result.filters).toEqual([
+			LogicalFilter.and([ComparisonFilter.equal('name', 'value'), ComparisonFilter.null('age')])
+		])
+	})
+
+	test('rejects a filter on an unmapped path nested in a logical filter', () => {
+		expect(() =>
+			parseAndValidateQueryParameters(
+				{ filters: 'and(equal(name,dmFsdWU),or(equal(unknown,dmFsdWU)))' },
 				{
 					defaultSort: Sort.asc('id'),
 					defaultPaginationSize: 10,

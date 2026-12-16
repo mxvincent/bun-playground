@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import { ComparisonFilter, type Filter, LogicalFilter } from '@package/query-params'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { columnMapping, type TestKey } from '#test-helpers/column-mapping'
@@ -8,7 +8,7 @@ import { transformFilter, transformFilters } from './filter'
 const toSql = (filter: Filter<TestKey>) => new PgDialect().sqlToQuery(transformFilter(filter, columnMapping))
 
 describe('transformFilter()', () => {
-	it('rejects a comparison operator without SQL translation', () => {
+	test('rejects a comparison operator without SQL translation', () => {
 		const filter = Object.assign(ComparisonFilter.equal<TestKey>('name', 'v'), { operator: 'unsupported' })
 		expect(() => transformFilter(filter as ComparisonFilter<TestKey>, columnMapping)).toThrow(
 			expect.objectContaining({
@@ -20,7 +20,7 @@ describe('transformFilter()', () => {
 		)
 	})
 
-	it.each<[ComparisonFilter<TestKey>, string]>([
+	test.each<[ComparisonFilter<TestKey>, string]>([
 		[ComparisonFilter.equal('name', 'v'), '"test"."name" = $1'],
 		[ComparisonFilter.notEqual('name', 'v'), '"test"."name" <> $1'],
 		[ComparisonFilter.greaterThan('name', 'v'), '"test"."name" > $1'],
@@ -35,21 +35,21 @@ describe('transformFilter()', () => {
 		expect(toSql(filter)).toMatchObject({ sql, params: ['v'] })
 	})
 
-	it.each<[ComparisonFilter<TestKey>, string]>([
+	test.each<[ComparisonFilter<TestKey>, string]>([
 		[ComparisonFilter.in('name', ['a', 'b']), '"test"."name" in ($1, $2)'],
 		[ComparisonFilter.notIn('name', ['a', 'b']), '"test"."name" not in ($1, $2)']
 	])('translates %p into %p', (filter, sql) => {
 		expect(toSql(filter)).toMatchObject({ sql, params: ['a', 'b'] })
 	})
 
-	it.each<[ComparisonFilter<TestKey>, string]>([
+	test.each<[ComparisonFilter<TestKey>, string]>([
 		[ComparisonFilter.null('name'), '"test"."name" is null'],
 		[ComparisonFilter.notNull('name'), '"test"."name" is not null']
 	])('translates %p into %p', (filter, sql) => {
 		expect(toSql(filter)).toMatchObject({ sql, params: [] })
 	})
 
-	it.each<[Filter<TestKey>, string]>([
+	test.each<[Filter<TestKey>, string]>([
 		[
 			LogicalFilter.and([ComparisonFilter.equal('name', 'a'), ComparisonFilter.null('age')]),
 			'("test"."name" = $1 and "test"."age" is null)'
@@ -71,10 +71,10 @@ describe('transformFilter()', () => {
 })
 
 describe('transformFilters()', () => {
-	it('should return empty array for undefined filters', () => {
+	test('returns an empty array for undefined filters', () => {
 		expect(transformFilters(undefined, columnMapping)).toEqual([])
 	})
-	it('should transform multiple filters', () => {
+	test('translates each filter of a list', () => {
 		const filters = [ComparisonFilter.equal('name', 'a'), ComparisonFilter.greaterThan('age', '10')]
 		const result = transformFilters(filters, columnMapping)
 		expect(result).toHaveLength(2)

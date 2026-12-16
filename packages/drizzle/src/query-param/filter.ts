@@ -8,7 +8,6 @@ import {
 	isValueComparisonFilter,
 	LogicalOperator
 } from '@package/query-params'
-import { QueryStringParameterValidationError } from '@package/query-params-serializer'
 import * as SQLCondition from 'drizzle-orm/sql/expressions/conditions'
 import { type SQL, sql } from 'drizzle-orm/sql/sql'
 import { DrizzleUnsupportedFilterError } from '../errors/unsupported-filter'
@@ -72,18 +71,4 @@ export const transformFilters = <Key extends string>(
 	columnMapping: ColumnMapping<Key>
 ): SQL[] => {
 	return filters ? filters.map((filter) => transformFilter(filter, columnMapping)) : []
-}
-
-export const validateFilters = <Key extends string>(filters: Filter[], columns: ColumnMapping<Key>): Filter<Key>[] => {
-	for (const filter of filters) {
-		if (isLogicalFilter(filter)) {
-			validateFilters(filter.filters, columns)
-		} else {
-			if (filter.path in columns) {
-				continue
-			}
-			throw new QueryStringParameterValidationError('Invalid filter', [filter.toString()])
-		}
-	}
-	return filters as Filter<Key>[]
 }

@@ -1,8 +1,18 @@
-import { type Filter, Pagination, type Sort } from '@package/query-params'
-import { parseFilters, parseSorts } from '@package/query-params-serializer'
-import { validateFilters } from './filter'
+import { type Filter, isLogicalFilter, Pagination, type Sort } from '@package/query-params'
+import { parseFilters, parseSorts, QueryStringParameterValidationError } from '@package/query-params-serializer'
 import { validateSorts } from './sort'
 import type { ColumnMapping } from './types'
+
+const validateFilters = <Key extends string>(filters: Filter[], columns: ColumnMapping<Key>): Filter<Key>[] => {
+	for (const filter of filters) {
+		if (isLogicalFilter(filter)) {
+			validateFilters(filter.filters, columns)
+		} else if (!(filter.path in columns)) {
+			throw new QueryStringParameterValidationError('Invalid filter', [filter.toString()])
+		}
+	}
+	return filters as Filter<Key>[]
+}
 
 export const parseAndValidateQueryParameters = <Key extends string>(
 	query: {
