@@ -10,7 +10,7 @@ import {
 	type ResourceDetectionConfig
 } from '@opentelemetry/resources'
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions'
-import type { TelemetryConfig } from './config/schemas'
+import type { TelemetryConfig } from '../config/schemas'
 
 const ATTR_SERVICE_NAMESPACE = 'service.namespace'
 

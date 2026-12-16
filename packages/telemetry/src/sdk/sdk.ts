@@ -10,7 +10,7 @@ import { NodeSDK } from '@opentelemetry/sdk-node'
 import { beforeProcessShutdown } from '@package/core'
 import { TypeormInstrumentation } from 'opentelemetry-instrumentation-typeorm'
 import type { TelemetryConfig } from '../config/schemas'
-import { getResource, getResourceDetectors } from '../resources'
+import { getResource, getResourceDetectors } from './resources'
 import { getTraceExporter } from './tracer'
 
 let sdk: NodeSDK
