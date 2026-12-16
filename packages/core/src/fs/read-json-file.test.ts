@@ -14,7 +14,8 @@ test('throws when the file does not exist', () => {
 		expect.objectContaining({
 			constructor: FileNotReadableError,
 			path: '/does-not-exist.json',
-			message: 'File does not exists or is not readable (path=/does-not-exist.json)'
+			message: 'File does not exists or is not readable (path=/does-not-exist.json)',
+			cause: expect.objectContaining({ code: 'ENOENT' })
 		})
 	)
 })
@@ -24,7 +25,8 @@ test('throws when the path is a directory', () => {
 		expect.objectContaining({
 			constructor: FileNotReadableError,
 			path: import.meta.dir,
-			message: `File does not exists or is not readable (path=${import.meta.dir})`
+			message: `File does not exists or is not readable (path=${import.meta.dir})`,
+			cause: expect.objectContaining({ code: 'EISDIR' })
 		})
 	)
 })
