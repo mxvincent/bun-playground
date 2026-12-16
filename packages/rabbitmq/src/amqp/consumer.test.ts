@@ -348,3 +348,59 @@ describe('Consumer with an unprocessable message', () => {
 		expect(mockChannel.sendToQueue).not.toHaveBeenCalled()
 	})
 })
+
+describe('Consumer error log of a failed message', () => {
+	const measureContent = createMeasureMessageContent()
+	const invalidContent = { value: 12 }
+
+	afterEach(() => {
+		handler.mockImplementation(() => Promise.resolve())
+	})
+
+	test.each<{ description: string; isHandlerFailing: boolean; logMessageContent: boolean; loggedContent: unknown }>([
+		{
+			description: 'a handler failure with logMessageContent enabled logs the content',
+			isHandlerFailing: true,
+			logMessageContent: true,
+			loggedContent: measureContent
+		},
+		{
+			description: 'a handler failure with logMessageContent disabled leaves the content out',
+			isHandlerFailing: true,
+			logMessageContent: false,
+			loggedContent: undefined
+		},
+		{
+			description: 'an unprocessable message with logMessageContent enabled logs the content',
+			isHandlerFailing: false,
+			logMessageContent: true,
+			loggedContent: invalidContent
+		},
+		{
+			description: 'an unprocessable message with logMessageContent disabled leaves the content out',
+			isHandlerFailing: false,
+			logMessageContent: false,
+			loggedContent: undefined
+		}
+	])('$description', async ({ isHandlerFailing, logMessageContent, loggedContent }) => {
+		if (isHandlerFailing) {
+			handler.mockImplementation(() => Promise.reject(new Error('failure')))
+		}
+		const subject = new Consumer(mockClient as never, {
+			queue,
+			schema: MeasureMessageSchema,
+			handler,
+			concurrency: 1,
+			retryAttempts: 2,
+			keepUnprocessableMessages: false,
+			logMessageContent
+		})
+		await subject.start()
+		const callback = invariant(mockChannel.consume.mock.lastCall?.at(1)) as never as (
+			message: ConsumeMessage
+		) => Promise<void>
+		await callback(createFakeMessage(jsonToBuffer(isHandlerFailing ? measureContent : invalidContent)))
+		const [log] = invariant(loggerErrorSpy.mock.lastCall) as [{ amqp: { message: { content: unknown } } }]
+		expect(log.amqp.message.content).toStrictEqual(loggedContent)
+	})
+})

@@ -222,7 +222,7 @@ export class Consumer<Schema extends TObject> {
 			message: {
 				fields: message.fields,
 				properties: message.properties,
-				content: messageContent ?? message.content
+				content: this.options.logMessageContent ? (messageContent ?? message.content) : undefined
 			} as Pick<ConsumeMessage, 'fields' | 'properties'> & {
 				content: Optional<unknown>
 			},
