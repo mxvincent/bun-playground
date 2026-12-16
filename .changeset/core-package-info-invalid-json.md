@@ -2,4 +2,4 @@
 "@package/core": patch
 ---
 
-`getPackageInfo` falls back to `defaultValues` only when the `package.json` does not exist or is not readable. It now throws when the file holds invalid JSON, and no longer prints errors to the console.
+`getPackageInfo` falls back to `defaultValues` only when the `package.json` does not exist, is not readable or is a directory. It now throws an `InvalidJsonFileError`, with the path of the file, when the file holds invalid JSON, and no longer prints errors to the console. `readJsonFileSync` throws the same `InvalidJsonFileError` for invalid JSON, and a `FileNotReadableError` for a directory.

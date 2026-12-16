@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { resolve } from 'node:path'
 import { FileNotReadableError } from '../errors/file-not-readable'
+import { InvalidJsonFileError } from '../errors/invalid-json-file'
 import { readJsonFileSync } from './read-json-file'
 
 test('parses the file content', () => {
@@ -14,6 +15,27 @@ test('throws when the file does not exist', () => {
 			constructor: FileNotReadableError,
 			path: '/does-not-exist.json',
 			message: 'File does not exists or is not readable (path=/does-not-exist.json)'
+		})
+	)
+})
+
+test('throws when the path is a directory', () => {
+	expect(() => readJsonFileSync(import.meta.dir)).toThrow(
+		expect.objectContaining({
+			constructor: FileNotReadableError,
+			path: import.meta.dir,
+			message: `File does not exists or is not readable (path=${import.meta.dir})`
+		})
+	)
+})
+
+test('throws when the file content is not valid JSON', () => {
+	expect(() => readJsonFileSync(import.meta.path)).toThrow(
+		expect.objectContaining({
+			constructor: InvalidJsonFileError,
+			path: import.meta.path,
+			message: `File does not hold valid JSON (path=${import.meta.path})`,
+			cause: expect.objectContaining({ constructor: SyntaxError })
 		})
 	)
 })
