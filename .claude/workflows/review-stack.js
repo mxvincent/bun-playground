@@ -6,7 +6,7 @@ export const meta = {
 		'A pull request or a stack is ready for review. Args: { prs?: number[] (bottom to top, defaults to the checked out stack or pull request)}',
 	phases: [
 		{ title: 'Discover', detail: 'pull requests, branches and bases, bottom to top' },
-		{ title: 'Review', detail: 'two reviewers per pull request; from the second round, on what the previous round changed only' },
+		{ title: 'Review', detail: 'one Fable reviewer per pull request; from the second round, on what the previous round changed only' },
 		{ title: 'Submit review', detail: 'one agent per stack: duplicates, verification, layer of each fix, publication, open threads' },
 		{ title: 'Fix', detail: 'one agent per stack, in one worktree: layers bottom to top, then one push and the replies' },
 	],
@@ -182,13 +182,10 @@ const layers = prs.map((pr, i) => `${i + 1}. ${describe(pr)}`).join('\n')
 
 // The author writes the code on Opus; the reviewers run on other models, so that they do not share its blind spots.
 const AUTHOR_MODEL = 'opus'
-// The two reviewers differ, so that their blind spots do not add up: another model, and the passes in the reverse order
-// (docs/conventions/code-review.md#rounds).
+// One reviewer on Fable: a second one on Sonnet found nothing that Fable missed, on #451 and #453 (#454).
+// The list keeps the per-reviewer statistics, in case another reviewer comes back.
 const PASSES = ['structure and organization', 'bugs and edge cases', 'performance', 'readability and maintainability', 'adherence to the conventions']
-const REVIEWERS = [
-	{ model: 'sonnet', passes: PASSES },
-	{ model: 'fable', passes: [...PASSES].reverse() },
-]
+const REVIEWERS = [{ model: 'fable', passes: PASSES }]
 
 // Round 1 reviews the whole pull request. From the second round, the reviewers read only what the previous round changed in
 // the layer: its fix commit, and the resolution of a rebase conflict, which lands in the commits of the layer, not in its fix
@@ -204,7 +201,7 @@ add a problem?`
 		: `Review its diff (\`gh pr diff ${pr.number}\`).`
 	const run = (reviewer, i, attempt) =>
 		agent(
-			`You are reviewer ${i + 1} of 2 of ${describe(pr)}. ${scope} Go through every pass of the "Passes" section of \
+			`You are reviewer ${i + 1} of ${REVIEWERS.length} of ${describe(pr)}. ${scope} Go through every pass of the "Passes" section of \
 docs/conventions/code-review.md, in this order: ${reviewer.passes.join(', ')}. Give the last pass the same attention as the first. \
 Read the surrounding code where you need it. Report only findings that follow the "Comments" section: a line of the head of the \
 pull request inside a hunk of its diff, a concrete case, a severity. Do not raise what CI checks, nor a problem that already has \
@@ -367,7 +364,7 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 	const results = (await parallel(reviewedPrs.map((pr) => () => review(pr, changed.get(pr.number))))).map(
 		(r, i) => r || { pr: reviewedPrs[i].number, found: [], missing: REVIEWERS.map((reviewer) => reviewer.model) },
 	)
-	// Two reviewers read each pull request: without both reviews, no finding is not a clean review
+	// Without its review, a pull request with no finding is not a clean one
 	const unread = results.filter((r) => r.missing.length)
 	if (unread.length) {
 		for (const r of unread) handBack.push(`Round ${round}: #${r.pr} was not reviewed by ${r.missing.join(' and ')}`)

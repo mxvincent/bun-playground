@@ -70,15 +70,14 @@ MUST be justified in the pull request.
 A pull request, or each pull request of a stack, goes through rounds of review. Agents run them; the
 author of the pull request drives them and merges.
 
-1. **Review.** Two reviewers read each pull request, each through every pass: one on Sonnet, and
-   one on Fable that reads the passes in the reverse order. A reviewer MUST run on another model
-   than the author of the code, which runs on Opus. They work in parallel and independently: neither
-   sees the findings of the other. A reviewer does not raise again a problem that already has a
+1. **Review.** One reviewer on Fable reads each pull request through every pass. The reviewer MUST
+   run on another model than the author of the code, which runs on Opus. The reviewers of the pull
+   requests of a stack work in parallel. A reviewer does not raise again a problem that already has a
    review thread. The first round reads the whole pull request. The next rounds read only what the
    previous round changed in it: its fix commit, and how a rebase conflict was resolved. A pull
    request that the previous round did not change is not reviewed again.
-2. **Verification.** One verifier per stack reads the findings of every reviewer of every pull
-   request. It keeps a problem raised twice once, also across pull requests, then checks each
+2. **Verification.** One verifier per stack reads the findings of the reviewers of every pull
+   request. It keeps a problem raised on several pull requests once, then checks each
    finding against the code. It keeps a finding only when it can name the input or state that
    triggers it and check that the stated result is the actual one. The verifier MUST NOT add a
    finding of its own. For each kept finding, it chooses the pull request where the fix belongs: the
