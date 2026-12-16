@@ -12,6 +12,7 @@ export const AsymmetricJWTConfigSchema = Type.Object(
 			default: JWTAlgorithm.RS256
 		}),
 		jwksUri: Type.String({ format: 'uri' }),
+		secret: Type.Optional(Type.Never()),
 		...commonProperties
 	},
 	{
@@ -26,6 +27,7 @@ export const SymmetricJWTConfigSchema = Type.Object(
 		algorithm: Type.Enum(JWTSymmetricAlgorithm, {
 			default: JWTAlgorithm.HS256
 		}),
+		jwksUri: Type.Optional(Type.Never()),
 		secret: Type.String(),
 		...commonProperties
 	},
@@ -36,6 +38,10 @@ export const SymmetricJWTConfigSchema = Type.Object(
 )
 export type SymmetricJWTConfig = Static<typeof SymmetricJWTConfigSchema>
 
+/**
+ * Each branch declares the key of the other one as forbidden: with `removeAdditional`, ajv would
+ * otherwise strip `secret` (or `jwksUri`) from the payload while it tries the first branch.
+ */
 export const JWTConfigSchema = Type.Union([AsymmetricJWTConfigSchema, SymmetricJWTConfigSchema])
 export type JWTConfig = Static<typeof JWTConfigSchema>
 
