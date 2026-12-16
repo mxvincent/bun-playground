@@ -268,6 +268,16 @@
 			}
 		},
 		{
+			"includes": ["applications/**", "!applications/*/src/config/**", "!applications/*/src/core/config.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noProcessEnv": "error"
+					}
+				}
+			}
+		},
+		{
 			"includes": ["scripts/**", ".github/actions/**"],
 			"linter": {
 				"rules": {
