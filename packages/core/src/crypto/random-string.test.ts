@@ -3,7 +3,7 @@ import { InvalidRandomStringParameterError } from '../errors/invalid-random-stri
 import { Alphabet } from '../string/alphabets'
 import { RandomStringGenerator } from './random-string'
 
-test('should use alphanumeric as default alphabet', () => {
+test('uses the alphanumeric alphabet by default', () => {
 	const generator = new RandomStringGenerator()
 
 	const result = generator.generate(256)
@@ -11,7 +11,7 @@ test('should use alphanumeric as default alphabet', () => {
 	expect(result).toMatch(new RegExp(`^[${Alphabet.ALPHANUMERIC}]{256}$`))
 })
 
-test('should generate custom alphabet', () => {
+test('generates a string from a custom alphabet', () => {
 	const generator = new RandomStringGenerator(Alphabet.CROCKFORD)
 
 	const result = generator.generate(256)

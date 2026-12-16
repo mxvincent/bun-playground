@@ -113,7 +113,7 @@ describe('Performance: allow query without `totalCount` for better performance o
 		await database.database.insert(authors).values(dataset)
 	})
 
-	test('should include `totalCount` as default behaviour', async () => {
+	test('includes `totalCount` by default', async () => {
 		const pager = createAuthorPager()
 		const query = asQuery(database.database.select().from(authors))
 
@@ -127,7 +127,7 @@ describe('Performance: allow query without `totalCount` for better performance o
 		expect(result.totalCount).toBe(collectionSize)
 	})
 
-	test('should not include `totalCount` when disabled', async () => {
+	test('does not include `totalCount` when disabled', async () => {
 		const pager = createAuthorPager()
 		const query = asQuery(database.database.select().from(authors))
 		const pagination = Pagination.take(5)

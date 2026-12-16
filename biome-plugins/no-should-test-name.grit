@@ -1,0 +1,12 @@
+// testing.md: a test name describes the behaviour in the present tense, without `should`.
+language js
+
+`$function($name, $...)` as $call where {
+	$function <: or { `test`, `describe`, `test.$_`, `describe.$_`, `test.$_($_)`, `describe.$_($_)` },
+	$name <: r"^['\"`][Ss]hould\b[\s\S]*",
+	register_diagnostic(
+		span = $name,
+		message = "A test name describes the behaviour in the present tense, without `should`. See docs/conventions/testing.md#structure.",
+		severity = "error"
+	)
+}

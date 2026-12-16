@@ -14,21 +14,21 @@ afterAll(() => {
 })
 
 // The SQL of each operator is covered by comparison.test.ts: only the composition is tested here
-test('should add a comparison string to a query', () => {
+test('adds a comparison string to a query', () => {
 	const queryBuilder = database.manager.createQueryBuilder(Author, 'author').select('id')
 	const queryStringBase = queryBuilder.getQuery()
 	applyFilters(queryBuilder, [ComparisonFilter.equal('author.a', 'value')])
 	expect(queryBuilder.getQuery()).toEqual(`${queryStringBase} WHERE author.a = :parameter`)
 })
 
-test('should add many comparison string to a query', async () => {
+test('adds many comparison strings to a query', async () => {
 	const queryBuilder = database.manager.createQueryBuilder(Author, 'author').select('id')
 	const queryStringBase = queryBuilder.getQuery()
 	applyFilters(queryBuilder, [ComparisonFilter.equal('author.a', 'value'), ComparisonFilter.equal('author.b', 'value')])
 	expect(queryBuilder.getQuery()).toEqual(`${queryStringBase} WHERE author.a = :parameter AND author.b = :parameter`)
 })
 
-test('should apply `or` filter at root', async () => {
+test('applies an `or` filter at the root', async () => {
 	const queryBuilder = database.manager.createQueryBuilder(Author, 'author').select('id')
 	const queryStringBase = queryBuilder.getQuery()
 	applyFilters(queryBuilder, [
@@ -37,7 +37,7 @@ test('should apply `or` filter at root', async () => {
 	expect(queryBuilder.getQuery()).toEqual(`${queryStringBase} WHERE (author.a = :parameter OR author.b = :parameter)`)
 })
 
-test('should apply nested logical', async () => {
+test('applies a nested logical filter', async () => {
 	const queryBuilder = database.manager.createQueryBuilder(Author, 'author').select('id')
 	const queryStringBase = queryBuilder.getQuery()
 	applyFilters(queryBuilder, [
@@ -49,7 +49,7 @@ test('should apply nested logical', async () => {
 	)
 })
 
-test('should apply a logical filter nested in an `or` filter', async () => {
+test('applies a logical filter nested in an `or` filter', async () => {
 	const queryBuilder = database.manager.createQueryBuilder(Author, 'author').select('id')
 	const queryStringBase = queryBuilder.getQuery()
 	applyFilters(queryBuilder, [

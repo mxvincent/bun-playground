@@ -87,7 +87,7 @@ describe('Pager.getPage()', () => {
 	})
 })
 
-describe('should allow pagination when sort is done with a field that contain null values', () => {
+describe('paginates when the sort is on a field that contains null values', () => {
 	const resources = createDateContainers(DATASET_SIZE)
 
 	describe.each<{ sorts: Sort<keyof DateContainer>[]; description: string }>([

@@ -40,7 +40,7 @@ describe('RabbitMQManagementApi.getQueueBindings()', () => {
 		managementApiServer.resetHandlers()
 	})
 
-	test('should map RabbitMQ management API response', async () => {
+	test('maps the RabbitMQ management API response', async () => {
 		const bindings = await api.listQueueBindings('test-queue')
 		expect(bindings[0]).toEqual(
 			expect.objectContaining({
@@ -49,7 +49,7 @@ describe('RabbitMQManagementApi.getQueueBindings()', () => {
 			})
 		)
 	})
-	test('should hide rabbitmq system bindings', async () => {
+	test('hides the RabbitMQ system bindings', async () => {
 		const bindings = await api.listQueueBindings('test-queue')
 		expect(bindings).toEqual([
 			{ exchange: 'loan', routingKey: 'loan.created' },

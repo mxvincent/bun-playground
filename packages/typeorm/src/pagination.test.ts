@@ -142,7 +142,7 @@ describe('Pager.getPage()', () => {
 	})
 })
 
-describe('should allow pagination when sort is done with a field that contain null values', () => {
+describe('paginates when the sort is on a field that contains null values', () => {
 	useDatabaseTransaction(database, 'group')
 
 	const rawDataset = factories.createDateContainers(collectionSize)
@@ -179,14 +179,14 @@ describe('Performance: allow query without `totalCount` for better performance o
 	})
 
 	describe('Pager.getPage()', () => {
-		test('should include `totalCount` as default behaviour', async () => {
+		test('includes `totalCount` by default', async () => {
 			const pager = createAuthorPager()
 			const connection = await pager.getPage({ pagination: Pagination.take(5) })
 
 			expect(connection).toMatchObject({ totalCount: collectionSize })
 		})
 
-		test('should not include `totalCount`', async () => {
+		test('does not include `totalCount`', async () => {
 			const pager = createAuthorPager()
 			const pagination = Pagination.take(5)
 			pagination.isCountRequested = false
@@ -211,7 +211,7 @@ describe('a Pager is reusable across calls', () => {
 		await database.manager.insert(Author, dataset)
 	})
 
-	test('should apply only the sorts of the current call', async () => {
+	test('applies only the sorts of the current call', async () => {
 		const pager = createAuthorPager()
 		const sorts = [Sort.asc('gender'), Sort.desc('createdAt')] satisfies Sort<keyof Author>[]
 
@@ -221,7 +221,7 @@ describe('a Pager is reusable across calls', () => {
 		expectPages(pages, sortLikePager(dataset, sorts))
 	})
 
-	test('should apply only the filters of the current call', async () => {
+	test('applies only the filters of the current call', async () => {
 		const pager = createAuthorPager()
 		const femaleCount = dataset.filter((author) => author.gender === 'female').length
 
@@ -235,7 +235,7 @@ describe('a Pager is reusable across calls', () => {
 		expect(unfiltered.totalCount).toBe(collectionSize)
 	})
 
-	test('should not modify the query given to the constructor', async () => {
+	test('does not modify the query given to the constructor', async () => {
 		const query = database.manager.createQueryBuilder(Author, 'author')
 		const pager = new Pager(Author, { query })
 
