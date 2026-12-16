@@ -6,8 +6,8 @@ export const meta = {
 		'A pull request or a stack is ready for review. Args: { prs?: number[] (bottom to top, defaults to the checked out stack or pull request)}',
 	phases: [
 		{ title: 'Discover', detail: 'pull requests, branches and bases, bottom to top' },
-		{ title: 'Review', detail: 'two independent reviewers per pull request, a check of the open threads, then a merge of their findings' },
-		{ title: 'Verify', detail: 'one verifier per pull request checks each finding' },
+		{ title: 'Review', detail: 'two independent reviewers per pull request, and a check of the open threads' },
+		{ title: 'Verify', detail: 'one verifier per pull request removes the duplicates and checks each finding' },
 		{ title: 'Publish', detail: 'one GitHub review per pull request' },
 		{ title: 'Fix', detail: 'one agent per pull request, each in its own worktree' },
 		{ title: 'Apply', detail: 'fix commits applied bottom to top, then pushed' },
@@ -69,6 +69,10 @@ const VERDICTS = {
 				type: 'object',
 				properties: {
 					index: { type: 'integer' },
+					duplicateOf: {
+						type: ['integer', 'null'],
+						description: 'Index of the finding this one repeats, which carries the verdict; null otherwise',
+					},
 					confirmed: { type: 'boolean' },
 					reason: { type: 'string', description: 'The input or state you checked, and what the code actually does' },
 				},
@@ -182,13 +186,7 @@ problem that already has a review thread on the pull request (GraphQL \`reviewTh
 		(r?.findings || []).map((f) => ({ ...f, foundBy: [`${i + 1}:${REVIEWERS[i].model}`] })),
 	)
 	if (reviews.filter(Boolean).length < 2) log(`#${pr.number}: a reviewer did not return; ${found.length} findings from one review`)
-	if (found.length < 2) return found
-	const merged = await agent(
-		`Two reviewers reviewed ${describe(pr)} independently. Merge their findings: when two findings describe the same problem, \
-keep one, the clearer, with the higher severity, and set its foundBy to the union of theirs. Change nothing else.\n\n${JSON.stringify(found, null, 2)}`,
-		{ phase: 'Review', label: `merge:#${pr.number}`, schema: FINDINGS, effort: 'low' },
-	)
-	return merged ? merged.findings : found
+	return found
 }
 
 // From the second round, the open threads are checked against the replies of the author, in parallel with the reviews.
@@ -202,25 +200,43 @@ and do not raise new findings. Count the threads left open, and among them the o
 	)
 }
 
-// One verifier per pull request checks each finding. A finding without a confirmed verdict is dropped.
+// One verifier per pull request removes the duplicates of the two reviews and checks each finding. A group of duplicates
+// becomes one finding, raised by every reviewer of the group. A finding without a confirmed verdict is dropped.
 async function verify(pr, findings) {
 	const result = await agent(
-		`You verify the findings of a review of ${describe(pr)}. Check each one against the code. Confirm a finding only when you \
-can name the input or state that triggers it and check from the code that the stated result is the actual one. When unsure, do \
-not confirm. Do not report other problems. Return one verdict per finding, with its index. ${READ_ONLY}\n\n${JSON.stringify(
+		`You verify the findings of two independent reviews of ${describe(pr)}. First, when several findings describe the same \
+problem, choose one of them, the clearer with the higher severity, and set duplicateOf on the others to its index. Then check \
+each other finding against the code. Confirm a finding only when you can name the input or state that triggers it and check from \
+the code that the stated result is the actual one. When unsure, do not confirm. Do not report other problems. Return one verdict \
+per finding, with its index. ${READ_ONLY}\n\n${JSON.stringify(
 			findings.map((f, index) => ({ index, ...f })),
 			null,
 			2,
 		)}`,
 		{ phase: 'Verify', label: `verify:#${pr.number}`, schema: VERDICTS },
 	)
-	const confirmed = new Set((result?.verdicts || []).filter((v) => v.confirmed).map((v) => v.index))
-	const kept = findings.filter((finding, index) => {
-		if (finding.foundBy) reviewed.push({ ...finding, kept: confirmed.has(index) })
-		return confirmed.has(index)
+	const verdicts = new Map((result?.verdicts || []).map((v) => [v.index, v]))
+	// The finding that carries the verdict of each finding: itself, or the one it duplicates
+	const primary = (index) => {
+		const target = verdicts.get(index)?.duplicateOf
+		return Number.isInteger(target) && target !== index && verdicts.has(target) && !Number.isInteger(verdicts.get(target).duplicateOf)
+			? target
+			: index
+	}
+	const confirmed = (index) => Boolean(verdicts.get(primary(index))?.confirmed)
+	const foundBy = new Map()
+	findings.forEach((finding, index) => {
+		const p = primary(index)
+		foundBy.set(p, [...new Set([...(foundBy.get(p) || []), ...finding.foundBy])])
 	})
+	// One finding per group of duplicates, raised by every reviewer of the group
+	const groups = findings
+		.map((finding, index) => ({ ...finding, foundBy: foundBy.get(index) || finding.foundBy, kept: confirmed(index) }))
+		.filter((_, index) => primary(index) === index)
+	reviewed.push(...groups)
+	const kept = groups.filter((f) => f.kept).map(({ kept: _, ...finding }) => finding)
 	if (!result) log(`#${pr.number}: the verifier did not return; every finding dropped`)
-	log(`#${pr.number}: ${kept.length} of ${findings.length} findings kept`)
+	log(`#${pr.number}: ${kept.length} of ${findings.length} findings kept, ${findings.filter((_, i) => primary(i) !== i).length} duplicates`)
 	return kept
 }
 
