@@ -12,7 +12,10 @@ type UnwrapArray<T> = T extends (infer U)[] ? U : T
 type Prev = [never, 0, 1]
 
 /**
- * Generic allowing to get the path of a nested object
+ * Union of the dot-separated paths of a nested object, such as `'name' | 'address' | 'address.city'`.
+ *
+ * It types the paths a query can target: the `T` of `FindQueryParameters<T>` and `PageQueryParameters<T>`,
+ * which is also the `T` of their `Sort<T>` and `Filter<T>`.
  */
 export type PathOf<T, D extends number = 1> = [D] extends [never]
 	? never
