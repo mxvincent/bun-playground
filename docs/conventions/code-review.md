@@ -74,8 +74,9 @@ author of the pull request drives them and merges.
    one on Fable that reads the passes in the reverse order. A reviewer MUST run on another model
    than the author of the code, which runs on Opus. They work in parallel and independently: neither
    sees the findings of the other. A reviewer does not raise again a problem that already has a
-   review thread. The first round reads the whole pull request. The next rounds read only the fix
-   commit of the previous round; a pull request without one is not reviewed again.
+   review thread. The first round reads the whole pull request. The next rounds read only what the
+   previous round changed in it: its fix commit, and how a rebase conflict was resolved. A pull
+   request that the previous round did not change is not reviewed again.
 2. **Verification.** One verifier per stack reads the findings of every reviewer of every pull
    request. It keeps a problem raised twice once, also across pull requests, then checks each
    finding against the code. It keeps a finding only when it can name the input or state that
@@ -84,8 +85,10 @@ author of the pull request drives them and merges.
    lowest layer that introduced the code at fault, which is not always the layer where it was
    raised.
 3. **Publication.** The verifier posts the kept findings on GitHub as one review per pull request,
-   in the [format below](#comments): an inline comment when the line is in the diff of that pull
-   request, otherwise a paragraph in the body of the review. GitHub does not let the author of a
+   one inline comment per finding, in the [format below](#comments), so that each finding has a
+   thread to answer. The comment goes on the pull request where the fix belongs when the line is in
+   its diff, otherwise on the pull request where it was raised, and names the pull request of the
+   fix. GitHub does not let the author of a
    pull request approve it or request changes on it, so the review is posted as a comment
    (`event: COMMENT`); the `blocker:` prefix carries the severity. It also reads the reply of the
    author on each open thread and the code: it resolves a settled thread (the fix resolves the
