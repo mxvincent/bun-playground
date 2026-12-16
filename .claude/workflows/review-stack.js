@@ -1,9 +1,9 @@
 export const meta = {
 	name: 'review-stack',
 	description:
-		'Run the review rounds of docs/conventions/code-review.md on a pull request or a stack, from the review to the merge',
+		'Run the review rounds of docs/conventions/code-review.md on a pull request or a stack, until it is ready to merge; the merge stays manual',
 	whenToUse:
-		'A pull request or a stack is ready for review. Args: { prs?: number[] (bottom to top, defaults to the checked out stack or pull request), merge?: boolean (default true) }',
+		'A pull request or a stack is ready for review. Args: { prs?: number[] (bottom to top, defaults to the checked out stack or pull request)}',
 	phases: [
 		{ title: 'Discover', detail: 'pull requests, branches and bases, bottom to top' },
 		{ title: 'Review', detail: 'two independent reviewers per pull request, a check of the open threads, then a merge of their findings' },
@@ -11,12 +11,10 @@ export const meta = {
 		{ title: 'Publish', detail: 'one GitHub review per pull request' },
 		{ title: 'Fix', detail: 'one agent per pull request, each in its own worktree' },
 		{ title: 'Apply', detail: 'fix commits applied bottom to top, then pushed' },
-		{ title: 'Merge', detail: 'rebase, green checks, then the merge of the stack' },
 	],
 }
 
 const MAX_ROUNDS = 3
-const MERGE = args?.merge !== false
 
 const SEVERITY = { type: 'string', enum: ['blocker', 'suggestion', 'question'] }
 const FINDING = {
@@ -128,11 +126,6 @@ const THREADS = {
 		openBlockers: { type: 'integer', description: 'Unresolved threads whose first comment starts with blocker:' },
 	},
 	required: ['openThreads', 'openBlockers'],
-}
-const MERGED = {
-	type: 'object',
-	properties: { merged: { type: 'boolean' }, details: { type: 'string' } },
-	required: ['merged', 'details'],
 }
 
 const describe = (pr) => `pull request #${pr.number} (branch \`${pr.branch}\`, base \`${pr.base}\`)`
@@ -368,27 +361,8 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 	clean = !blockers
 }
 
-// --- Merge
+// --- Result: the merge stays manual. The author merges on GitHub, or asks the agent to (docs/conventions/code-review.md#rounds).
 
 const reviewers = reviewerStats()
 for (const r of reviewers) log(`Reviewer ${r.reviewer}: ${r.kept} of ${r.raised} kept, ${r.keptAlone} alone, missed ${JSON.stringify(r.missedByPass)}`)
-if (!clean || handBack.length) return { merged: false, handBack, reviewers }
-if (!MERGE) return { merged: false, handBack: ['Every thread is resolved; merge skipped (merge: false)'], reviewers }
-
-const merged = await agent(
-	`Merge ${prs.map(describe).join(', ')}, following the "Merging" section of docs/conventions/commits-and-branches.md. \
-Check first that no review thread is unresolved. ${
-		stack.isStack
-			? '`gh stack rebase && gh stack push`, wait for the checks of every pull request (`gh pr checks <n> --watch`), then `gh stack merge ' +
-				prs[prs.length - 1].number +
-				' --yes --squash`.'
-			: '`git rebase origin/main && git push --force-with-lease`, wait for the checks (`gh pr checks <n> --watch`), then `gh pr merge <n> --squash`.'
-	} Do not bypass a check or the ruleset. When a check fails, do not merge: report it.`,
-	{ phase: 'Merge', label: 'merge', schema: MERGED },
-)
-return {
-	merged: Boolean(merged?.merged),
-	details: merged?.details,
-	handBack: merged?.merged ? [] : [merged?.details || 'merge agent did not return'],
-	reviewers,
-}
+return { ready: clean && !handBack.length, handBack, reviewers }
