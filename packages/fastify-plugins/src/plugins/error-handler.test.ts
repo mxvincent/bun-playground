@@ -140,9 +140,9 @@ describe('logs', () => {
 		expect(errorLogSpy).toHaveBeenCalledWith(expect.anything(), 'Unhandled error')
 	})
 
-	test('logs the request id, method, URL and route, without its headers', async () => {
+	test('logs the request id, method, route and URL, without its headers and query string', async () => {
 		await app.inject({
-			url: '/internal?page=2',
+			url: '/internal?token=secret',
 			headers: { authorization: 'Bearer token', cookie: 'session=secret' }
 		})
 		expect(errorLogSpy.mock.calls[0]?.[0]).toStrictEqual({
@@ -150,8 +150,8 @@ describe('logs', () => {
 			request: {
 				id: expect.any(String),
 				method: 'GET',
-				url: '/internal?page=2',
-				route: '/internal'
+				path: '/internal',
+				url: '/internal'
 			}
 		})
 	})

@@ -34,13 +34,14 @@ const isFastifyClientError = (error: FastifyError): boolean =>
 
 /**
  * The request fields that the error log carries.
- * The whole request must not be logged: its headers (cookies, authorization) and raw headers hold credentials.
+ * The whole request must not be logged: its headers (cookies, authorization) and raw headers hold credentials, and so
+ * can its query string (an OAuth code, an invitation token). `path` is the route, as in the request context.
  */
 const serializeRequest = (request: FastifyRequest) => ({
 	id: request.id,
 	method: request.method,
-	url: request.url,
-	route: request.routeOptions.url
+	path: request.routeOptions.url,
+	url: request.url.split('?')[0]
 })
 
 export const fastifyErrorHandler: FastifyPluginAsync = plugin(
