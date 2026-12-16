@@ -32,10 +32,18 @@ const TRACEPARENT = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'
 const CORRELATION_ID = '0f5c0d2e-3c1a-4a7e-9a52-6a1b8f3d9e21'
 const MESSAGE_ID = 'b3b8f4c6-1d2e-4f5a-8b9c-0d1e2f3a4b5c'
 const TIMESTAMP = 1765900000
+const INVALID_CONTENT = { value: 12 }
 
 const handler = mock(() => Promise.resolve())
 
 let consumer: Consumer<typeof MeasureMessageSchema>
+
+const sendMessage = async (message: ConsumeMessage) => {
+	const callback = invariant(mockChannel.consume.mock.lastCall?.at(1)) as never as (
+		message: ConsumeMessage
+	) => Promise<void>
+	await callback(message)
+}
 
 function clearAllMocks() {
 	loggerInfoSpy.mockClear()
@@ -182,13 +190,6 @@ describe('Consumer.consumeMessage()', () => {
 })
 
 describe('Consumer retry on handler failure', () => {
-	const sendMessage = async (message: ConsumeMessage) => {
-		const callback = invariant(mockChannel.consume.mock.lastCall?.at(1)) as never as (
-			message: ConsumeMessage
-		) => Promise<void>
-		await callback(message)
-	}
-
 	const failingMessage = (attempt?: number) => {
 		const message = createFakeMessage(jsonToBuffer(createMeasureMessageContent()))
 		message.properties.headers = attempt === undefined ? {} : { [RETRY_ATTEMPTS_HEADER]: attempt }
@@ -311,14 +312,7 @@ describe('Consumer retry on handler failure', () => {
 })
 
 describe('Consumer with an unprocessable message', () => {
-	const sendMessage = async (message: ConsumeMessage) => {
-		const callback = invariant(mockChannel.consume.mock.lastCall?.at(1)) as never as (
-			message: ConsumeMessage
-		) => Promise<void>
-		await callback(message)
-	}
-
-	const invalidMessage = () => createFakeMessage(jsonToBuffer({ value: 12 }))
+	const invalidMessage = () => createFakeMessage(jsonToBuffer(INVALID_CONTENT))
 
 	it('sends it to the unprocessable queue of the consumed queue', async () => {
 		await consumer.start()
@@ -351,7 +345,6 @@ describe('Consumer with an unprocessable message', () => {
 
 describe('Consumer error log of a failed message', () => {
 	const measureContent = createMeasureMessageContent()
-	const invalidContent = { value: 12 }
 
 	afterEach(() => {
 		handler.mockImplementation(() => Promise.resolve())
@@ -374,7 +367,7 @@ describe('Consumer error log of a failed message', () => {
 			description: 'an unprocessable message with logMessageContent enabled logs the content',
 			isHandlerFailing: false,
 			logMessageContent: true,
-			loggedContent: invalidContent
+			loggedContent: INVALID_CONTENT
 		},
 		{
 			description: 'an unprocessable message with logMessageContent disabled leaves the content out',
@@ -396,10 +389,7 @@ describe('Consumer error log of a failed message', () => {
 			logMessageContent
 		})
 		await subject.start()
-		const callback = invariant(mockChannel.consume.mock.lastCall?.at(1)) as never as (
-			message: ConsumeMessage
-		) => Promise<void>
-		await callback(createFakeMessage(jsonToBuffer(isHandlerFailing ? measureContent : invalidContent)))
+		await sendMessage(createFakeMessage(jsonToBuffer(isHandlerFailing ? measureContent : INVALID_CONTENT)))
 		const [log] = invariant(loggerErrorSpy.mock.lastCall) as [{ amqp: { message: { content: unknown } } }]
 		expect(log.amqp.message.content).toStrictEqual(loggedContent)
 	})
