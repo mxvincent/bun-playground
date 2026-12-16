@@ -34,6 +34,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           version: scripts/changeset-version.sh
+          publish: bunx changeset tag
           commit: ${{ steps.metadata.outputs.release-commit-title }}
           title: ${{ steps.metadata.outputs.release-commit-title }}
       - name: Dispatch docker-build workflow
