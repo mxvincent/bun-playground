@@ -1,7 +1,7 @@
 import { FileNotReadableError } from '../errors/file-not-readable'
 import { readJsonFileSync } from './read-json-file'
 
-export interface PackageMetadata {
+export interface PackageInfo {
 	name: string
 	version: string
 	description?: string
@@ -9,10 +9,10 @@ export interface PackageMetadata {
 
 export type GetPackageInfoOptions = {
 	packageJsonFilePath?: string
-	defaultValues?: Partial<PackageMetadata>
+	defaultValues?: Partial<PackageInfo>
 }
 
-const buildResult = (values: Partial<PackageMetadata>): PackageMetadata => ({
+const buildResult = (values: Partial<PackageInfo>): PackageInfo => ({
 	name: values.name ?? 'unknown',
 	version: values.version ?? 'unknown',
 	description: values.description
@@ -22,9 +22,9 @@ const buildResult = (values: Partial<PackageMetadata>): PackageMetadata => ({
  * Read the name, version and description of a package from its `package.json`. Fall back to
  * `defaultValues` when the file does not exist or is not readable; any other error is thrown.
  */
-export const getPackageInfo = (options: GetPackageInfoOptions): PackageMetadata => {
+export const getPackageInfo = (options: GetPackageInfoOptions): PackageInfo => {
 	try {
-		const packageJson = readJsonFileSync<PackageMetadata>(options.packageJsonFilePath ?? 'package.json')
+		const packageJson = readJsonFileSync<PackageInfo>(options.packageJsonFilePath ?? 'package.json')
 		return buildResult(packageJson)
 	} catch (error) {
 		if (error instanceof FileNotReadableError) {

@@ -2,4 +2,4 @@
 "@package/core": minor
 ---
 
-Rename two exported types whose suffix described nothing: `PackageInfo` is now `PackageMetadata`, and `AsyncStoreManager` is now `AsyncStoreScope`. Behavior does not change. Update the imports of these names: the old names are removed.
+Rename an exported type whose suffix described nothing: `AsyncStoreManager` is now `AsyncStoreScope`. Behavior does not change. Update the imports of this name: the old name is removed.

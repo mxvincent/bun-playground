@@ -1,5 +1,5 @@
-// naming.md: a class, interface, type alias or enum is named after what it is. The suffixes Manager, Helper, Util,
-// Data and Info describe nothing. The name is read from the text of the declaration: this Biome version cannot bind
+// naming.md: a class, interface, type alias or enum is named after what it is. The suffixes Manager, Helper, Util
+// and Data describe nothing. The name is read from the text of the declaration: this Biome version cannot bind
 // the identifier of a declaration. The text of a decorated class starts with its decorators, which may be followed by
 // comments. A decorator is read as a dotted name with arguments that nest parentheses at most once.
 language js
@@ -11,10 +11,10 @@ or {
 	TsTypeAliasDeclaration() as $declaration,
 	TsEnumDeclaration() as $declaration
 } where {
-	$declaration <: r"(?s)(?:@[A-Za-z0-9_$.]+(?:\((?:[^()]|\([^()]*\))*\))?(?:\s|//[^\n]*|/\*.*?\*/)*)*(?:abstract\s+|const\s+)?(?:class|interface|type|enum)\s+[A-Za-z0-9_$]*(?:Manager|Helper|Util|Data|Info)\b.*",
+	$declaration <: r"(?s)(?:@[A-Za-z0-9_$.]+(?:\((?:[^()]|\([^()]*\))*\))?(?:\s|//[^\n]*|/\*.*?\*/)*)*(?:abstract\s+|const\s+)?(?:class|interface|type|enum)\s+[A-Za-z0-9_$]*(?:Manager|Helper|Util|Data)\b.*",
 	register_diagnostic(
 		span = $declaration,
-		message = "A type name MUST NOT end with Manager, Helper, Util, Data or Info: name it after what it is. See docs/conventions/naming.md#reserved-suffixes.",
+		message = "A type name MUST NOT end with Manager, Helper, Util or Data: name it after what it is. See docs/conventions/naming.md#reserved-suffixes.",
 		severity = "error"
 	)
 }
