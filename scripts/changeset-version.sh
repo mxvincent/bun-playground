@@ -12,7 +12,7 @@ cd "$working_directory" || exit
 
 
 # Bump updated packages and generate changelogs
-bun run changeset version
+bun run changeset version || exit 1
 
 # Generate deployment manifests
 bun run --filter kubernetes generate-manifests
