@@ -1,6 +1,6 @@
 import { Pagination } from '@package/query-params'
 import { isString } from 'es-toolkit'
-import type { QueryStringRecord } from '../types/query-string'
+import type { QueryStringRecord } from '../query-string/types'
 
 const normalizeValue = (value?: string | string[]): string | undefined => {
 	const unwrappedValue = Array.isArray(value) ? value[0] : value

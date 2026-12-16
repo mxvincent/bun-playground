@@ -11,7 +11,7 @@ import {
 	ValueComparisonFilter
 } from '@package/query-params'
 import { isString } from 'es-toolkit'
-import { QueryStringParameterValidationError } from '../shared/errors'
+import { QueryStringParameterValidationError } from '../query-string/errors'
 import { decodeFilterOperator } from './transformers'
 import { getFilterValueEncoding } from './value-encoding'
 

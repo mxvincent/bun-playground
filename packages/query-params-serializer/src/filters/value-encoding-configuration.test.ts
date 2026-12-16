@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'bun:test'
 import { ComparisonFilter } from '@package/query-params'
-import { QueryStringParameterValidationError } from '../shared/errors'
+import { QueryStringParameterValidationError } from '../query-string/errors'
 import { parseFilters } from './parse'
 import { serializeFilters } from './serialize'
 import {

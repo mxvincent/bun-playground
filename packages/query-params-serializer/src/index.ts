@@ -8,8 +8,11 @@ export * from './filters/value-encoding'
  * Pagination
  */
 export * from './pagination/parse'
-export * from './shared/errors'
-export * from './shared/schemas'
+/**
+ * Query string
+ */
+export * from './query-string/errors'
+export * from './query-string/schemas'
 /**
  * Sorts
  */

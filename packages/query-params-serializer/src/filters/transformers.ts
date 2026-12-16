@@ -1,6 +1,6 @@
 import { reverseRecord } from '@package/core'
 import { ComparisonOperator, type FilterOperator, LogicalOperator } from '@package/query-params'
-import { QueryStringParameterValidationError } from '../shared/errors'
+import { QueryStringParameterValidationError } from '../query-string/errors'
 
 export const FILTER_OPERATOR_ENCODING_MAP: Record<FilterOperator, string> = {
 	[LogicalOperator.AND]: 'and',

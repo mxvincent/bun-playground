@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { ComparisonFilter, LogicalFilter } from '@package/query-params'
-import { QueryStringParameterValidationError } from '../shared/errors'
+import { QueryStringParameterValidationError } from '../query-string/errors'
 import { parseFilters, parseLogicalFilterParameters } from './parse'
 import { encodeFilterValue as v } from './value-encoding'
 
