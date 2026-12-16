@@ -65,6 +65,13 @@ describe('readAgent()', () => {
 	])('names the step of `$label` $step', ({ label, step }) => {
 		expect(readAgent([], label, 'Review').step).toBe(step)
 	})
+
+	test.each<{ label: string; step: string }>([
+		{ label: 'discover', step: 'review-stack · discover' },
+		{ label: 'fix:r2', step: 'round 2 · review-stack · fix' }
+	])('names the step of `$label` in a nested workflow $step', ({ label, step }) => {
+		expect(readAgent([], label, '▸ review-stack').step).toBe(step)
+	})
 })
 
 describe('summarize()', () => {

@@ -60,6 +60,8 @@ export type ReviewResult = {
 /** Marks the summary comment, to find it again: `gh api repos/{owner}/{repo}/issues/comments --paginate`. */
 export const METRICS_MARKER = 'review-stack-metrics'
 
+const NESTED = /^▸ (.+)$/
+
 const ROUND = /(?:^|:)r(\d+)(?::|$)/
 
 /**
@@ -79,10 +81,13 @@ export const readAgent = (lines: TranscriptLine[], label: string, phase: string)
 		.map((line) => line.timestamp ?? '')
 		.sort()
 	const round = ROUND.exec(label)?.[1]
+	// The journal gives the agents of a nested workflow its name as phase (`▸ review-stack`): their label names the step
+	const nested = NESTED.exec(phase)?.[1]
+	const step = nested ? `${nested} · ${label.split(':')[0]}` : phase
 	const sum = (key: UsageField): number => [...usages.values()].reduce((total, usage) => total + (usage[key] ?? 0), 0)
 	return {
 		label,
-		step: round ? `round ${round} · ${phase}` : phase,
+		step: round ? `round ${round} · ${step}` : step,
 		turns: usages.size,
 		newTokens: sum('input_tokens') + sum('cache_creation_input_tokens'),
 		cacheReadTokens: sum('cache_read_input_tokens'),
