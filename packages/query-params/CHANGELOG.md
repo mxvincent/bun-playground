@@ -1,5 +1,18 @@
 # @package/query-params
 
+## 0.2.0
+
+### Minor Changes
+
+- [#389](https://github.com/mxvincent/bun-playground/pull/389) [`c65323b`](https://github.com/mxvincent/bun-playground/commit/c65323bdc5b4ea2c6fb9589f36201b53118e1db1) Thanks [@mxvincent](https://github.com/mxvincent)! - Filters now have a `toString()` naming their operator and path, like `equal:name` or `or(equal:name,null:email)`, so an invalid filter is reported by name instead of `[object Object]`
+
+### Patch Changes
+
+- [#345](https://github.com/mxvincent/bun-playground/pull/345) [`689346a`](https://github.com/mxvincent/bun-playground/commit/689346a75743a2e3a52fad974bec57f5d254d7e8) Thanks [@mxvincent](https://github.com/mxvincent)! - Align the code with the code-style rules that Biome now enforces: exported functions are arrow functions assigned to a `const`, non-null assertions are replaced by narrowing, and Node.js builtins are imported with the `node:` prefix. No export is renamed or removed, and behavior does not change.
+
+- Updated dependencies [[`689346a`](https://github.com/mxvincent/bun-playground/commit/689346a75743a2e3a52fad974bec57f5d254d7e8), [`90fde15`](https://github.com/mxvincent/bun-playground/commit/90fde158079cdee868fb41ef915912a9d43a1454), [`607bb09`](https://github.com/mxvincent/bun-playground/commit/607bb09cbff3f25d557b839f08050ba716c958e9)]:
+  - @package/core@0.3.0
+
 ## 0.1.2
 
 ### Patch Changes
