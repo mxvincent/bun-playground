@@ -77,12 +77,12 @@ author of the pull request drives them and merges.
    that already has a review thread. From the second round, the reviewers also check the replies to
    the open threads: they resolve a thread when its fix resolves the finding or the reason to
    decline holds, and leave it open with a reply that says why otherwise.
-2. **Verification.** The findings of both reviewers are merged, and a finding raised twice is kept
-   once. One verifier then checks each finding against the code. It keeps a finding only when it can
-   name the input or state that triggers it and check that the stated result is the actual one. The
+2. **Verification.** One verifier reads the findings of both reviewers. It keeps a finding raised
+   twice once, then checks each finding against the code. It keeps a finding only when it can name
+   the input or state that triggers it and check that the stated result is the actual one. The
    verifier MUST NOT add a finding of its own.
-3. **Publication.** The kept findings are posted on GitHub as one review per pull request, one
-   inline comment per finding, in the [format below](#comments). GitHub does not let the author of a
+3. **Publication.** The verifier posts the kept findings on GitHub as one review per pull request,
+   one inline comment per finding, in the [format below](#comments). GitHub does not let the author of a
    pull request approve it or request changes on it, so the review is posted as a comment
    (`event: COMMENT`); the `blocker:` prefix carries the severity.
 4. **Answer.** The author answers every comment. A blocker MUST be fixed. A suggestion is fixed or
