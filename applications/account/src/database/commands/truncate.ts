@@ -6,7 +6,7 @@ import { config } from '#core/config'
 const truncate = async () => {
 	await database.execute(sql`TRUNCATE ${config.database.schema}.organization CASCADE`)
 	await database.execute(sql`TRUNCATE ${config.database.schema}.user CASCADE `)
-	console.info('Database content deleted')
+	syncLogger.info('Database content deleted.')
 
 	await database.$client.end()
 

@@ -240,8 +240,11 @@ overridden by environment variables. It is validated once at startup and fails f
 
 ## Logging
 
-- Use the `logger` exported by `@package/telemetry`. `console.log` MUST NOT appear in committed
-  code.
+- Use the `logger` exported by `@package/telemetry`. `console` MUST NOT appear in committed code.
+  Biome's `suspicious/noConsole` reports it everywhere except in `scripts/` and `.github/actions/`.
+  The repository scripts are command-line tools whose output is their result: GitHub Actions reads
+  the `::error::` annotations of `scripts/check-pull-request.ts` on stdout. The actions are bundled
+  on their own and cannot depend on `@package/telemetry`.
 - The structured object comes first, the message second. The message MUST be a static string —
   never interpolated with runtime values, which belong in the object.
   ```ts
