@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { ObjectLiteral } from '@package/core'
 import type { PageEdge, PaginationCursorTransformer } from '@package/query-params'
 import { range } from 'es-toolkit'
-import { InvalidSliceOptionError } from '../errors'
+import { InvalidSliceOptionError } from './errors'
 
 export const slice = <T extends ObjectLiteral>(
 	collection: T[],

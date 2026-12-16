@@ -9,7 +9,7 @@ import {
 	type Sort,
 	SortDirection
 } from '@package/query-params'
-import type { Resource } from '../interfaces/resource'
+import type { Resource } from '../resource/types'
 import { filterArrayWith } from './filter'
 import { sortArrayWith } from './sort'
 

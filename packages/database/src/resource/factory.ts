@@ -1,6 +1,6 @@
 import { faker } from '@faker-js/faker'
 import { generateUUID } from '@package/core'
-import type { Editable, Resource } from '../interfaces/resource'
+import type { Editable, Resource } from './types'
 
 export const generateResource = (values: Partial<Resource & Editable>): Resource & Editable => {
 	const createdAt =

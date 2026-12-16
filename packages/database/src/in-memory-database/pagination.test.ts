@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { invariant } from '@package/core'
 import { Pagination, type PaginationCursorTransformer, Sort } from '@package/query-params'
-import { type Author, createAuthors, createDateContainers, type DateContainer, slice } from '../helpers/test-helpers'
+import { type Author, createAuthors, createDateContainers, type DateContainer, slice } from './fixtures'
 import { ArrayPager } from './pagination'
 import { sortArrayWith } from './sort'
 
