@@ -192,8 +192,11 @@ than `baseUrl` and `paths`.
 - `#*` maps to `./src/*` and MUST be declared by any workspace deep enough to need it. Packages
   organised as a flat set of concerns SHOULD use relative imports instead and declare only
   `#test-helpers/*`.
-- A package with no `src/` whose source another workspace compiles, such as `@package/kubernetes`,
-  MUST declare `#*` in the `imports` field of its `package.json`, not in `paths`:
+- `#*` goes in `paths` only in a workspace whose source no other workspace compiles, such as an
+  application. A package or a domain is compiled from its source by the workspaces that import it
+  (its `exports` point to `.ts` files), so it MUST declare `#*` in the `imports` field of its
+  `package.json`, not in `paths`: `"./src/*.ts"` when it has a `src/`, `"./*.ts"` when it has none,
+  as `@package/kubernetes` does:
   ```json
   {
   	"imports": {
@@ -202,8 +205,8 @@ than `baseUrl` and `paths`.
   }
   ```
   `tsc` applies the `paths` of the workspace it compiles to the whole program, so a workspace that
-  compiles the source of this package would not resolve its alias. TypeScript and Bun resolve the
-  `imports` field per package.
+  compiles the source of this package would resolve its alias against its own `src/`. TypeScript
+  and Bun resolve the `imports` field per package.
 - The root `tsconfig.json` enables `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`,
   `noFallthroughCasesInSwitch` and `verbatimModuleSyntax`. These MUST NOT be relaxed per workspace.
 
