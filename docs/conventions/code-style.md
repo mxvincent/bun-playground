@@ -233,10 +233,13 @@ overridden by environment variables. It is validated once at startup and fails f
   }
   ```
 - Sections MUST be assembled in `src/core/config.ts` into a single validated `config` object.
-- In an application, `process.env` MUST NOT be read anywhere outside `src/config/*` and
-  `src/core/config.ts`. Read values through `EnvValue` from `@package/core`, which enforces
-  required-ness and defaults. Biome's `style/noProcessEnv` reports it in `applications/`, except in
-  these two places.
+- In an application, the environment (`process.env`, `Bun.env`, `import.meta.env`) MUST NOT be
+  read anywhere outside `src/config/*` and `src/core/config.ts`. Read values through `EnvValue`
+  from `@package/core`, which enforces required-ness and defaults. A domain MUST NOT read the
+  environment at all: it receives its settings from the application. Biome's `style/noProcessEnv`
+  reports `process.env` in `applications/`, except in these two places, and in `domains/`. It
+  matches the expression `process.env` only: `Bun.env`, `import.meta.env` and an `env` imported
+  from `node:process` or destructured from `process` stay a review matter.
 - A package has no `src/config/` of its own. It MAY read the environment variables it owns, such as
   `TELEMETRY_LOG_LEVEL` for `@package/telemetry`.
 - A default value MUST be declared in the schema, not in the `environment` object.

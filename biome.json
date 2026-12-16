@@ -268,7 +268,12 @@
 			}
 		},
 		{
-			"includes": ["applications/**", "!applications/*/src/config/**", "!applications/*/src/core/config.ts"],
+			"includes": [
+				"applications/**",
+				"!applications/*/src/config/**",
+				"!applications/*/src/core/config.ts",
+				"domains/**"
+			],
 			"linter": {
 				"rules": {
 					"style": {
