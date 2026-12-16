@@ -119,6 +119,7 @@ Then, in one command, it pushes every changed layer in one atomic push, replies 
 the push succeeds, and removes its worktree. A reviewer that does not return runs once more.
 No workflow merges. The `deliver` workflow (`.claude/workflows/deliver.js`) starts from the need: it
 creates the issues, implements them, opens the pull requests and runs `review-stack` on each stack.
+Its agents also work in worktrees of their own, removed in the same command as their last push.
 The agent hands back to the author when a pull request misses a review, when a finding needs a product
 decision, when a conflict or a red check resists a fix, or when a third round still raises a blocker.
 

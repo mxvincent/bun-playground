@@ -55,10 +55,9 @@ const IMPLEMENTED = {
 	type: 'object',
 	properties: {
 		branch: { type: 'string' },
-		worktree: { type: 'string', description: 'Absolute path of the worktree the agent worked in' },
-		problem: { type: 'string', description: 'Empty when the branch is pushed and green' },
+		problem: { type: 'string', description: 'Empty when the branch is pushed and green, and the worktree removed' },
 	},
-	required: ['branch', 'worktree', 'problem'],
+	required: ['branch', 'problem'],
 }
 const SUBMITTED = {
 	type: 'object',
@@ -99,19 +98,25 @@ and do not create branches. List in questions the product decisions the author m
 const stacks = args.stacks
 log(`Delivering ${stacks.map((s) => s.map((n) => `#${n}`).join(' <- ')).join(', ')}`)
 
+// Each agent works in a worktree of its own and removes it in the same command as its last push: a worktree of the harness
+// would stay behind with the commit (docs/conventions/code-review.md#run-by-the-local-agent).
+const cleanUp = (wt) => `cd - >/dev/null && git worktree remove --force ${wt}`
+
 async function implementStack(issues, index) {
 	const layers = []
 	let base = 'main'
 	for (const issue of issues) {
+		const wt = `.claude/worktrees/implement-${issue}`
 		const done = await agent(
-			`Implement issue #${issue} (\`gh issue view ${issue} --comments\`), and only it. In this worktree: \`git fetch origin && \
-git switch -c ${issue}-<slug> origin/${base}\`, where the slug is a short kebab-case summary of the issue title. Follow the \
-conventions of docs/conventions/ that govern the files you touch; write the tests that testing.md asks for, and a changeset when \
-versioning.md asks for one. Before committing, the type-check and the tests of the workspaces you touched and \`bunx biome check \
---write .\` must pass. Make one commit whose message follows "Commit messages" and carries \`Closes #${issue}\`, then \`git push -u \
-origin <branch>\` and \`git switch --detach\`, so that the branch is free for the other steps. Do not open a pull request. When the \
-issue needs a product decision you cannot take, stop and set problem.`,
-			{ phase: 'Implement', label: `implement:#${issue}`, schema: IMPLEMENTED, isolation: 'worktree', model: 'opus' },
+			`Implement issue #${issue} (\`gh issue view ${issue} --comments\`), and only it. Start every command with \`cd ${wt} &&\`, \
+except the first one: \`git fetch origin && git worktree add -b ${issue}-<slug> ${wt} origin/${base} && cd ${wt} && bun install \
+--frozen-lockfile\`, where the slug is a short kebab-case summary of the issue title. Follow the conventions of docs/conventions/ \
+that govern the files you touch; write the tests that testing.md asks for, and a changeset when versioning.md asks for one. Before \
+committing, the type-check and the tests of the workspaces you touched and \`bunx biome check --write .\` must pass. Make one commit \
+whose message follows "Commit messages" and carries \`Closes #${issue}\`, then, in one command: \`git push -u origin <branch> && \
+${cleanUp(wt)}\`. The branch stays in the repository for the next steps. Do not open a pull request. When the issue needs a \
+product decision you cannot take, set problem and run \`${cleanUp(wt)}\`, from the worktree, before you return.`,
+			{ phase: 'Implement', label: `implement:#${issue}`, schema: IMPLEMENTED, model: 'opus' },
 		)
 		if (!done || done.problem) return { error: `#${issue}: ${done?.problem || 'the implementation agent did not return'}`, layers }
 		layers.push({ issue, ...done })
@@ -123,17 +128,18 @@ issue needs a product decision you cannot take, stop and set problem.`,
 
 function submit(layers) {
 	const stacked = layers.length > 1
+	const wt = `.claude/worktrees/submit-${layers[0].issue}`
 	return agent(
 		`Open the pull requests of these pushed branches, bottom to top, following the "Pull requests" section of \
 docs/conventions/commits-and-branches.md:\n${JSON.stringify(layers.map(({ issue, branch }) => ({ issue, branch })), null, 2)}\n
-Work only in this worktree. ${
+Start every command with \`cd ${wt} &&\`, except the first one: \`git fetch origin && git worktree add --detach ${wt} origin/main\`. ${
 			stacked
 				? '`gh stack init <branches, bottom to top>` adopts the branches, then `gh stack submit --auto --open`.'
 				: '`gh pr create --fill-first --base main --head <branch>`.'
 		} On each pull request: assign \`@me\`, add the labels of its issue, and check that the body starts with \`Closes #<issue>\` and \
-explains why, ending with "🤖 Generated with [Claude Code](https://claude.com/claude-code)". Then remove the worktrees the \
-implementation agents left (${layers.map((l) => l.worktree).join(', ')}) with \`git worktree remove\`, only when clean.`,
-		{ phase: 'Submit', label: `submit:${layers[0].branch}`, schema: SUBMITTED, isolation: 'worktree' },
+explains why, ending with "🤖 Generated with [Claude Code](https://claude.com/claude-code)". End with \`${cleanUp(wt)}\` in the same \
+command as your last \`gh\` call, and also when you set problem.`,
+		{ phase: 'Submit', label: `submit:${layers[0].branch}`, schema: SUBMITTED },
 	)
 }
 
