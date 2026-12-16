@@ -7,9 +7,9 @@ export const meta = {
 	phases: [
 		{ title: 'Discover', detail: 'pull requests, branches and bases, bottom to top' },
 		{ title: 'Review', detail: 'two independent reviewers per pull request, and one agent per open thread from the second round' },
-		{ title: 'Verify', detail: 'one verifier per pull request removes the duplicates, checks each finding, publishes the review and resolves the settled threads' },
+		{ title: 'Submit review', detail: 'one verifier per pull request removes the duplicates, checks each finding, publishes the review and resolves the settled threads' },
 		{ title: 'Fix', detail: 'one agent per pull request, each in its own worktree' },
-		{ title: 'Apply', detail: 'fix commits applied bottom to top, then pushed' },
+		{ title: 'Submit changes', detail: 'fix commits applied bottom to top, pushed, and the replies posted' },
 	],
 }
 
@@ -107,7 +107,7 @@ const FIXED = {
 	},
 	required: ['commit', 'replies'],
 }
-const APPLIED = {
+const CHANGES_SUBMITTED = {
 	type: 'object',
 	properties: {
 		pushed: { type: 'boolean' },
@@ -243,7 +243,7 @@ holds. When it is not, write the point that is still wrong. Do not raise new fin
 // One verifier per pull request removes the duplicates of the two reviews, checks each finding, publishes the kept ones, and
 // resolves each open thread on which no agent raised a point. A group of duplicates becomes one finding, raised by every
 // reviewer of the group. A finding without a confirmed verdict is dropped.
-async function verify(pr, findings, threads, round) {
+async function submitReview(pr, findings, threads, round) {
 	const result = await agent(
 		`You verify the findings of two independent reviews of ${describe(pr)}, publish the ones you keep, and settle the open \
 review threads.\n
@@ -267,7 +267,7 @@ Findings:\n${JSON.stringify(
 			null,
 			2,
 		)}\n\nOpen threads, with the check of each:\n${JSON.stringify(threads, null, 2)}`,
-		{ phase: 'Verify', label: `verify:#${pr.number}`, schema: VERDICTS },
+		{ phase: 'Submit review', label: `submit-review:#${pr.number}`, schema: VERDICTS },
 	)
 	const verdicts = new Map((result?.verdicts || []).map((v) => [v.index, v]))
 	// The finding that carries the verdict of each finding: itself, or the one it duplicates
@@ -320,7 +320,7 @@ and do not post the replies: return them.`,
 }
 
 // When no round follows, the author resolves the threads they answered (docs/conventions/code-review.md#rounds).
-function apply(fixes, resolve) {
+function submitChanges(fixes, resolve) {
 	return agent(
 		`Apply the fix commits of this review round, bottom to top, then push them and post the replies.\n
 Pull requests, bottom to top, with their fix commit (created in other worktrees of this repository) and replies:
@@ -341,7 +341,7 @@ fixed comment names its fix commit. Replies are in English. ${
 		}Finally run \`git switch --detach\`, delete the \`review/*\` branches, \
 and remove the worktrees that hold the fix commits (\`git worktree list --porcelain\`, then \`git worktree remove\` only when \
 clean) and their local branches.`,
-		{ phase: 'Apply', label: 'apply', schema: APPLIED, isolation: 'worktree' },
+		{ phase: 'Submit changes', label: 'submit-changes', schema: CHANGES_SUBMITTED, isolation: 'worktree' },
 	)
 }
 
@@ -382,7 +382,7 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 			const unknown = r.threads ? { openThreads: 0, openBlockers: 0 } : { openThreads: 1, openBlockers: 1 }
 			const threads = r.threads || []
 			if (!r.findings.length && !threads.length) return { findings: [], published: true, ...unknown }
-			const v = await verify(pr, r.findings, threads, round)
+			const v = await submitReview(pr, r.findings, threads, round)
 			return { ...v, openThreads: v.openThreads + unknown.openThreads, openBlockers: v.openBlockers + unknown.openBlockers }
 		},
 	)
@@ -426,9 +426,9 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 	}
 	if (handBack.length) break
 
-	const applied = await apply(fixes, !blockers)
-	if (!applied || applied.problem || !applied.pushed) {
-		handBack.push(`Round ${round}: ${applied?.problem || 'the fix commits were not applied'}`)
+	const submitted = await submitChanges(fixes, !blockers)
+	if (!submitted || submitted.problem || !submitted.pushed) {
+		handBack.push(`Round ${round}: ${submitted?.problem || 'the fix commits were not submitted'}`)
 		break
 	}
 	clean = !blockers
