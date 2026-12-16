@@ -113,11 +113,11 @@ test('keeps the response of a Fastify client error', async () => {
 	})
 })
 
-test('responds to a request payload stream error with a 400', async () => {
+test('responds to a request payload stream error with a 400, without its message', async () => {
 	const response = await app.inject({ method: 'POST', url: '/payload-stream-error', payload: { name: 'name' } })
-	expect({ statusCode: response.statusCode, message: response.json<{ message: string }>().message }).toStrictEqual({
+	expect({ statusCode: response.statusCode, body: response.json() }).toStrictEqual({
 		statusCode: 400,
-		message: PAYLOAD_STREAM_ERROR_MESSAGE
+		body: { statusCode: 400, code: 'INVALID_REQUEST_PAYLOAD', message: 'Invalid request payload' }
 	})
 })
 

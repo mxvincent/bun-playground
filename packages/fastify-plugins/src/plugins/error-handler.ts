@@ -57,7 +57,15 @@ export const fastifyErrorHandler: FastifyPluginAsync = plugin(
 				return { statusCode: error.statusCode, code: error.code, message: 'Internal server error' }
 			}
 
-			// Fastify client errors (validation, unsupported media type, payload stream…) describe the request: keep them
+			// A payload stream error may also come from a stream of an application preParsing hook that failed for a
+			// server-side reason (an internal service, a storage): its message and code may be internal, only its status code
+			// reaches the client
+			if (payloadStreamErrors.has(error) && isFastifyClientError(error)) {
+				reply.statusCode = error.statusCode as number
+				return { statusCode: reply.statusCode, code: 'INVALID_REQUEST_PAYLOAD', message: 'Invalid request payload' }
+			}
+
+			// Fastify client errors (validation, unsupported media type…) describe the request: keep them
 			if (isFastifyClientError(error)) {
 				return reply.send(error)
 			}
