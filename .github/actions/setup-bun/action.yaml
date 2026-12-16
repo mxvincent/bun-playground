@@ -13,4 +13,4 @@ runs:
       shell: bash
       run: bun install --frozen-lockfile
     - name: 'Configure turbo cache'
-      uses: rharkor/caching-for-turbo@v1.8
+      uses: rharkor/caching-for-turbo@v2

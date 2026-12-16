@@ -6,7 +6,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: 'Checkout repository'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: 'Setup Bun'
         uses: ./.github/actions/setup-bun
         with:
@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: 'Checkout repository'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: 'Setup Bun'
         uses: ./.github/actions/setup-bun
         with:
@@ -52,7 +52,7 @@ jobs:
           - "15672:15672"
     steps:
       - name: 'Checkout repository'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: 'Setup Bun'
         uses: ./.github/actions/setup-bun
         with:
