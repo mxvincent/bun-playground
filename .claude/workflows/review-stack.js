@@ -6,10 +6,9 @@ export const meta = {
 		'A pull request or a stack is ready for review. Args: { prs?: number[] (bottom to top, defaults to the checked out stack or pull request)}',
 	phases: [
 		{ title: 'Discover', detail: 'pull requests, branches and bases, bottom to top' },
-		{ title: 'Review', detail: 'two independent reviewers per pull request, and one agent per open thread from the second round' },
-		{ title: 'Submit review', detail: 'one verifier per pull request removes the duplicates, checks each finding, publishes the review and resolves the settled threads' },
-		{ title: 'Fix', detail: 'one agent per pull request, each in its own worktree' },
-		{ title: 'Submit changes', detail: 'fix commits applied bottom to top, pushed, and the replies posted' },
+		{ title: 'Review', detail: 'two reviewers per pull request; from the second round, on what the previous round changed only' },
+		{ title: 'Submit review', detail: 'one agent per stack: duplicates, verification, layer of each fix, publication, open threads' },
+		{ title: 'Fix', detail: 'one agent per stack, in one worktree: layers bottom to top, then one push and the replies' },
 	],
 }
 
@@ -29,6 +28,7 @@ const FINDING = {
 			description: 'The comment to post, in English, starting with the severity prefix, with the concrete case',
 		},
 		foundBy: { type: 'array', items: { type: 'string' }, description: 'Set by the workflow: the reviewers that raised it' },
+		pr: { type: 'integer', description: 'Set by the workflow: the pull request whose review raised it' },
 	},
 	required: ['file', 'line', 'severity', 'pass', 'title', 'body'],
 }
@@ -58,7 +58,7 @@ const STACK = {
 	},
 	required: ['isStack', 'problem', 'prs'],
 }
-const VERDICTS = {
+const SUBMITTED = {
 	type: 'object',
 	properties: {
 		verdicts: {
@@ -77,79 +77,79 @@ const VERDICTS = {
 						description: 'Id of the open thread whose problem this finding raises again; null otherwise',
 					},
 					confirmed: { type: 'boolean' },
+					target: { type: ['integer', 'null'], description: 'Pull request whose layer the fix belongs to, when confirmed' },
 					reason: { type: 'string', description: 'The input or state you checked, and what the code actually does' },
 				},
 				required: ['index', 'confirmed', 'reason'],
 			},
 		},
-		reviewUrl: { type: ['string', 'null'], description: 'URL of the posted review; null when no finding was kept' },
-		comments: { type: 'integer', description: 'Inline comments posted' },
-		resolvedThreads: { type: 'array', items: { type: 'string' }, description: 'Ids of the threads you resolved' },
+		reviews: {
+			type: 'array',
+			description: 'One entry per pull request you posted a review on',
+			items: {
+				type: 'object',
+				properties: {
+					pr: { type: 'integer' },
+					url: { type: 'string' },
+					posted: { type: 'integer', description: 'Findings posted, one inline comment each' },
+				},
+				required: ['pr', 'url', 'posted'],
+			},
+		},
+		threads: {
+			type: 'array',
+			description: 'Every review thread that was unresolved when you started',
+			items: {
+				type: 'object',
+				properties: {
+					id: { type: 'string' },
+					pr: { type: 'integer' },
+					blocker: { type: 'boolean', description: 'Its first comment starts with blocker:' },
+					resolved: { type: 'boolean', description: 'You resolved it' },
+				},
+				required: ['id', 'pr', 'blocker', 'resolved'],
+			},
+		},
 	},
-	required: ['verdicts', 'reviewUrl', 'comments', 'resolvedThreads'],
+	required: ['verdicts', 'reviews', 'threads'],
 }
 const FIXED = {
 	type: 'object',
 	properties: {
-		commit: { type: ['string', 'null'], description: 'SHA of the fix commit, null when nothing was committed' },
-		replies: {
+		layers: {
 			type: 'array',
+			description: 'Every pull request, bottom to top, with the SHA of its fix commit of this round as pushed',
 			items: {
 				type: 'object',
 				properties: {
-					commentId: { type: 'integer' },
-					action: { type: 'string', enum: ['fixed', 'declined', 'answered', 'needs_author'] },
-					reply: { type: 'string', description: 'The reply to post, in English, without the commit SHA' },
+					pr: { type: 'integer' },
+					fixCommit: { type: ['string', 'null'] },
+					rangeDiff: {
+						type: ['string', 'null'],
+						description:
+							'When you resolved a rebase conflict in this layer, the arguments of `git range-diff` that show it, ' +
+							'`<recorded SHA of its base>..<recorded SHA of this branch> <new head of its base>..<new head of this branch>`; null otherwise',
+					},
 				},
-				required: ['commentId', 'action', 'reply'],
+				required: ['pr', 'fixCommit', 'rangeDiff'],
 			},
 		},
-	},
-	required: ['commit', 'replies'],
-}
-const CHANGES_SUBMITTED = {
-	type: 'object',
-	properties: {
-		pushed: { type: 'boolean' },
-		fixCommits: {
+		pushed: { type: 'boolean', description: 'Every changed layer is pushed, or nothing changed' },
+		needsAuthor: {
 			type: 'array',
-			description: 'The fix commit of each pull request after the rebase',
+			description: 'Threads that need a product decision you cannot take: you did not reply to them',
 			items: {
 				type: 'object',
-				properties: { number: { type: 'integer' }, commit: { type: 'string' } },
-				required: ['number', 'commit'],
+				properties: { pr: { type: 'integer' }, commentId: { type: 'integer' }, question: { type: 'string' } },
+				required: ['pr', 'commentId', 'question'],
 			},
 		},
-		problem: { type: 'string', description: 'Empty when every commit was applied, pushed and replied to' },
-	},
-	required: ['pushed', 'fixCommits', 'problem'],
-}
-const OPEN_THREADS = {
-	type: 'object',
-	properties: {
-		threads: {
-			type: 'array',
-			items: {
-				type: 'object',
-				properties: {
-					id: { type: 'string', description: 'GraphQL node id of the review thread' },
-					path: { type: 'string' },
-					line: { type: ['integer', 'null'] },
-					blocker: { type: 'boolean', description: 'Its first comment starts with blocker:' },
-				},
-				required: ['id', 'path', 'line', 'blocker'],
-			},
+		problem: {
+			type: 'string',
+			description: 'Empty when the round is answered on GitHub and the worktree removed; names the branches kept when a push failed',
 		},
 	},
-	required: ['threads'],
-}
-const THREAD_CHECK = {
-	type: 'object',
-	properties: {
-		settled: { type: 'boolean', description: 'The fix resolves the finding, or the reason to decline holds' },
-		point: { type: 'string', description: 'When not settled: what is still wrong, in English, ready to post as a reply' },
-	},
-	required: ['settled', 'point'],
+	required: ['layers', 'pushed', 'needsAuthor', 'problem'],
 }
 
 const describe = (pr) => `pull request #${pr.number} (branch \`${pr.branch}\`, base \`${pr.base}\`)`
@@ -176,6 +176,8 @@ if (!stack || stack.problem || !stack.prs.length) {
 const prs = stack.prs
 log(`Reviewing ${prs.map((pr) => `#${pr.number}`).join(' <- ')}`)
 
+const layers = prs.map((pr, i) => `${i + 1}. ${describe(pr)}`).join('\n')
+
 // --- Steps
 
 // The author writes the code on Opus; the reviewers run on other models, so that they do not share its blind spots.
@@ -188,86 +190,70 @@ const REVIEWERS = [
 	{ model: 'fable', passes: [...PASSES].reverse() },
 ]
 
-// Every round reviews the whole pull request.
-async function review(pr) {
-	const reviews = await parallel(
-		REVIEWERS.map((reviewer, i) => () =>
-			agent(
-				`You are reviewer ${i + 1} of 2 of ${describe(pr)}. Review its diff (\`gh pr diff ${pr.number}\`) through every pass of \
-the "Passes" section of docs/conventions/code-review.md, in this order: ${reviewer.passes.join(', ')}. Give the last pass the same \
-attention as the first. Read the surrounding code where you need it. Report only findings that follow the "Comments" section: a \
-line of the head of the pull request inside a hunk of the diff, a concrete case, a severity. Do not raise what CI checks, nor a \
-problem that already has a review thread on the pull request (GraphQL \`reviewThreads\`). ${READ_ONLY}`,
-				{ phase: 'Review', label: `review:#${pr.number}:${i + 1}:${reviewer.model}`, schema: FINDINGS, model: reviewer.model },
-			),
-		),
-	)
+// Round 1 reviews the whole pull request. From the second round, the reviewers read only what the previous round changed in
+// the layer: its fix commit, and the resolution of a rebase conflict, which lands in the commits of the layer, not in its fix
+// commit. The rest was reviewed already, and reading it again raises new suggestions on code that did not change.
+async function review(pr, changes) {
+	const read = [
+		changes?.fixCommit && `its fix commit of the previous round (\`git show ${changes.fixCommit}\`)`,
+		changes?.rangeDiff && `how the previous round resolved a conflict when it rebased the layer (\`git range-diff ${changes.rangeDiff}\`)`,
+	].filter(Boolean)
+	const scope = read.length
+		? `Review only ${read.join(' and ')}, in the context of the pull request: does each change do what it claims, and does it \
+add a problem?`
+		: `Review its diff (\`gh pr diff ${pr.number}\`).`
+	const run = (reviewer, i, attempt) =>
+		agent(
+			`You are reviewer ${i + 1} of 2 of ${describe(pr)}. ${scope} Go through every pass of the "Passes" section of \
+docs/conventions/code-review.md, in this order: ${reviewer.passes.join(', ')}. Give the last pass the same attention as the first. \
+Read the surrounding code where you need it. Report only findings that follow the "Comments" section: a line of the head of the \
+pull request inside a hunk of its diff, a concrete case, a severity. Do not raise what CI checks, nor a problem that already has \
+a review thread on the pull request (GraphQL \`reviewThreads\`). ${READ_ONLY}`,
+			{ phase: 'Review', label: `review:#${pr.number}:${i + 1}:${reviewer.model}${attempt ? ':retry' : ''}`, schema: FINDINGS, model: reviewer.model },
+		)
+	// A reviewer that does not return runs once more: the next rounds read only the fix commits, so they do not make up for it
+	const reviews = await parallel(REVIEWERS.map((reviewer, i) => async () => (await run(reviewer, i, 0)) || run(reviewer, i, 1)))
 	const found = reviews.flatMap((r, i) =>
-		(r?.findings || []).map((f) => ({ ...f, foundBy: [`${i + 1}:${REVIEWERS[i].model}`] })),
+		(r?.findings || []).map((f) => ({ ...f, pr: pr.number, foundBy: [`${i + 1}:${REVIEWERS[i].model}`] })),
 	)
-	if (reviews.filter(Boolean).length < 2) log(`#${pr.number}: a reviewer did not return; ${found.length} findings from one review`)
-	return found
+	const missing = REVIEWERS.filter((_, i) => !reviews[i]).map((reviewer) => reviewer.model)
+	return { pr: pr.number, found, missing }
 }
 
-// From the second round, one agent per open thread checks the reply of the author, in parallel with the reviews. It reads
-// only: the verifier resolves the thread, unless an agent raised a point on it (docs/conventions/code-review.md#rounds).
-// A workflow script cannot call GitHub: a Haiku agent lists the threads first. Returns null when the list failed.
-async function checkThreads(pr) {
-	const list = await agent(
-		`List the unresolved review threads of ${describe(pr)}: GraphQL \`reviewThreads(first: 100)\` with \`id isResolved path \
-line comments(first: 1) { nodes { body } }\`. Return the unresolved ones only, with blocker set when their first comment starts \
-with \`blocker:\`. Do not change anything.`,
-		{ phase: 'Review', label: `threads:#${pr.number}`, schema: OPEN_THREADS, effort: 'low', model: 'haiku' },
-	)
-	if (!list) return null
-	const checks = await parallel(
-		list.threads.map((thread) => () =>
-			agent(
-				`You check one review thread of ${describe(pr)}: the thread \`${thread.id}\` on \`${thread.path}\`${
-					thread.line ? ` line ${thread.line}` : ''
-				}. Read all its comments (GraphQL \`node(id: "${thread.id}")\` as a \`PullRequestReviewThread\`), the reply of the \
-author, and the code at the head of the branch. The thread is settled when the fix resolves the finding or the reason to decline \
-holds. When it is not, write the point that is still wrong. Do not raise new findings. ${READ_ONLY}`,
-				{ phase: 'Review', label: `thread:#${pr.number}:${thread.path}:${thread.line ?? ''}`, schema: THREAD_CHECK },
-			),
-		),
-	)
-	// A thread agent that does not return leaves its thread unsettled
-	return list.threads.map((thread, i) => ({
-		...thread,
-		settled: Boolean(checks[i]?.settled),
-		point: checks[i] ? checks[i].point : 'The check of this thread did not return.',
-	}))
-}
-
-// One verifier per pull request removes the duplicates of the two reviews, checks each finding, publishes the kept ones, and
-// resolves each open thread on which no agent raised a point. A group of duplicates becomes one finding, raised by every
-// reviewer of the group. A finding without a confirmed verdict is dropped.
-async function submitReview(pr, findings, threads, round) {
+// One agent per stack sees the findings of every layer and every open thread. It removes the duplicates across layers, checks
+// each finding, chooses the layer where its fix belongs, publishes, and settles the open threads (docs/conventions/code-review.md#rounds).
+async function submitReview(findings, round) {
 	const result = await agent(
-		`You verify the findings of two independent reviews of ${describe(pr)}, publish the ones you keep, and settle the open \
-review threads.\n
-1. When several findings describe the same problem, choose one of them, the clearer with the higher severity, and set duplicateOf \
-on the others to its index. When a finding raises again the problem of an open thread, set thread to the id of that thread.
-2. Check each finding that is not a duplicate against the code. Confirm a finding only when you can name the input or state that \
+		`You submit the review of round ${round} of this stack, bottom to top:\n${layers}\n
+1. List the unresolved review threads of every pull request (GraphQL \`reviewThreads\`, with the id, the path, the line and every \
+comment).
+2. When several findings describe the same problem, also across pull requests, choose one of them, the clearer with the higher \
+severity, and set duplicateOf on the others to its index. When a finding raises again the problem of an open thread, set thread \
+to the id of that thread.
+3. Check each finding that is not a duplicate against the code. Confirm a finding only when you can name the input or state that \
 triggers it and check from the code that the stated result is the actual one. When unsure, do not confirm. Do not report other \
 problems.
-3. When you confirm at least one finding without a thread, post one review on the pull request with exactly those findings: one \
-inline comment each, at their file and line, with their body as given, on the head commit (\`gh pr view ${pr.number} --json \
-headRefOid\`). Use \`gh api repos/{owner}/{repo}/pulls/${pr.number}/reviews\` with \`event: COMMENT\`: GitHub does not let the \
-author request changes on their own pull request. The review body says "Review round ${round}" and counts the findings per \
-severity. When you confirm none, post no review.
-4. For each open thread: when its check is settled and no finding you confirmed has its id, resolve it \
-(\`resolveReviewThread\`). Otherwise leave it open and reply in it (\`addPullRequestReviewThreadReply\`) with the point of its \
-check, or the body of the confirmed finding that has its id.\n
+4. For each confirmed finding, set target to the pull request whose layer the fix belongs to: the lowest layer that introduced \
+the code at fault, which is not always the layer whose review raised it.
+5. Post one review per pull request with the confirmed findings that have no thread, each as an inline comment, so that it gets a \
+thread the author answers. The line of a finding is a line of the head of the pull request whose review raised it. For a finding \
+whose target is another pull request, find the line of the same code at the head of the target branch \
+(\`git show origin/<target branch>:<path>\`) and post it there when that line is in the diff of the target; otherwise post it on \
+the pull request whose review raised it, at its own line, with the body followed by the line "The fix belongs to #<target>.". Use \
+\`gh api repos/{owner}/{repo}/pulls/<n>/reviews\` with \`event: COMMENT\` on its head commit: GitHub does not let the author \
+request changes on their own pull request. The body says "Review round ${round}" and counts the findings per \
+severity. Post each body as given.
+6. For each open thread, read the reply of the author and the code at the head of its branch. When the author has not replied \
+in it, leave it open, do not reply in it, and do not resolve it. When the fix resolves the finding or the reason to decline \
+holds, and no finding you confirmed has its id, resolve it (\`resolveReviewThread\`). Otherwise leave it open and reply in it \
+(\`addPullRequestReviewThreadReply\`) with what is still wrong, or with the body of the confirmed finding that has its id.\n
 Do not change the working tree and do not check out a branch: read files with \`git show origin/<branch>:<path>\` after \
-\`git fetch origin\`. Return one verdict per finding, with its index, the review you posted and the threads you resolved.\n
-Findings:\n${JSON.stringify(
+\`git fetch origin\`.\n\nFindings, each with the pull request whose review raised it:\n${JSON.stringify(
 			findings.map((f, index) => ({ index, ...f })),
 			null,
 			2,
-		)}\n\nOpen threads, with the check of each:\n${JSON.stringify(threads, null, 2)}`,
-		{ phase: 'Submit review', label: `submit-review:#${pr.number}`, schema: VERDICTS },
+		)}`,
+		{ phase: 'Submit review', label: `submit-review:r${round}`, schema: SUBMITTED },
 	)
 	const verdicts = new Map((result?.verdicts || []).map((v) => [v.index, v]))
 	// The finding that carries the verdict of each finding: itself, or the one it duplicates
@@ -283,72 +269,76 @@ Findings:\n${JSON.stringify(
 		const p = primary(index)
 		foundBy.set(p, [...new Set([...(foundBy.get(p) || []), ...finding.foundBy])])
 	})
-	// One finding per group of duplicates, raised by every reviewer of the group
+	// One finding per group of duplicates, raised by every reviewer of the group, posted on the layer of its fix
 	const groups = findings
 		.map((finding, index) => ({
 			...finding,
 			foundBy: foundBy.get(index) || finding.foundBy,
 			kept: confirmed(index),
 			thread: verdicts.get(index)?.thread || null,
+			target: verdicts.get(index)?.target || finding.pr,
 		}))
 		.filter((_, index) => primary(index) === index)
 	reviewed.push(...groups)
 	// A confirmed finding on an open thread is a reply in that thread, not a new comment
-	const kept = groups.filter((f) => f.kept && !f.thread).map(({ kept: _k, thread: _t, ...finding }) => finding)
+	const kept = groups.filter((f) => f.kept && !f.thread)
 	const points = groups.filter((f) => f.kept && f.thread)
-	const resolved = new Set(result?.resolvedThreads || [])
-	const open = threads.filter((t) => !resolved.has(t.id))
+	const open = (result?.threads || []).filter((t) => !t.resolved)
 	const openBlockers = open.filter((t) => t.blocker || points.some((f) => f.thread === t.id && f.severity === 'blocker')).length
-	if (!result) log(`#${pr.number}: the verifier did not return; every finding dropped`)
-	// No verdict is not a clean review: the round hands back to the author
-	const published = Boolean(result) && (!kept.length || (Boolean(result.reviewUrl) && result.comments === kept.length))
-	log(`#${pr.number}: ${kept.length} of ${findings.length} findings kept, ${findings.filter((_, i) => primary(i) !== i).length} duplicates`)
-	log(`#${pr.number}: ${threads.length - open.length} of ${threads.length} open threads resolved`)
-	return { findings: kept, published, openThreads: open.length, openBlockers }
+	const posted = (result?.reviews || []).reduce((n, r) => n + r.posted, 0)
+	// No result is not a clean review: the round hands back to the author
+	const published = Boolean(result) && posted === kept.length
+	const moved = kept.filter((f) => f.target !== f.pr).length
+	log(`Round ${round}: ${kept.length} of ${findings.length} findings kept, ${moved} moved to another layer, ${open.length} threads open`)
+	return {
+		published,
+		blockers: kept.filter((f) => f.severity === 'blocker').length + openBlockers,
+		toAnswer: kept.length + open.length,
+		touched: new Set([...kept.flatMap((f) => [f.target, f.pr]), ...open.map((t) => t.pr)]),
+	}
 }
 
-function fix(pr, round) {
+// One author per stack answers the round, layer by layer, in one worktree of its own: it sees a conflict when it creates it, and
+// tests each layer on its real base. Then one command pushes, replies, and removes the worktree, which a worktree of the harness
+// would leave behind with the commits.
+// The worktree and the branches are named after the run, so that runs on other stacks in parallel (deliver) keep theirs.
+function fix(round, touched, resolve) {
+	const wt = `.claude/worktrees/fix-${prs[0].number}-r${round}`
+	const prefix = `review/${prs[0].number}-r${round}`
 	return agent(
-		`You are the author of ${describe(pr)}. In this worktree, run \`git fetch origin && git switch --detach \
-origin/${pr.branch}\`: another worktree may hold the branch, and only the SHA of your commit is needed. List the \
-unresolved review threads of the pull request (GraphQL \`reviewThreads\`) and answer each one: fix a blocker; fix a suggestion or decline it with a reason; answer a question. Use needs_author only for a product decision you \
-cannot take. Commit every fix of this round in one commit, \`fix: address review round ${round}\` (use the scope of the pull \
-request title), after the type-check, the tests and \`bunx biome check --write\` pass on the workspaces you touched. Do not push \
-and do not post the replies: return them.`,
-		{ phase: 'Fix', label: `fix:#${pr.number}`, schema: FIXED, isolation: 'worktree', model: AUTHOR_MODEL },
-	)
-}
-
-// When no round follows, the author resolves the threads they answered (docs/conventions/code-review.md#rounds).
-function submitChanges(fixes, resolve) {
-	return agent(
-		`Apply the fix commits of this review round, bottom to top, then push them and post the replies.\n
-Pull requests, bottom to top, with their fix commit (created in other worktrees of this repository) and replies:
-${JSON.stringify(fixes, null, 2)}\n
-Work only in this worktree: never switch branches in the main checkout or in another worktree, which someone else may be using. \
-Run \`git fetch origin\` and record the SHA of \`origin/<branch>\` of every pull request. Then, bottom to top, for every pull \
-request, with or without a commit:
-1. \`git switch -C review/<branch> origin/<branch>\`.
-2. Rebase it: the bottom pull request on \`origin/<base>\` (\`origin/main\` or the open pull request it is based on, as \
-docs/conventions/commits-and-branches.md#commits-on-a-branch requires before a push); every other one with \
-\`git rebase --onto review/<branch below> <recorded SHA of origin/<branch below>>\`.
-3. \`git cherry-pick <commit>\` when it has a fix commit.
-Resolve a conflict only when it is mechanical; otherwise abort and set problem, without pushing anything. Then push every branch \
-that changed: \`git push --force-with-lease=<branch>:<recorded SHA> origin review/<branch>:<branch>\`. Find the SHA of each fix \
-commit after the rebase, then reply to each comment (\`gh api repos/{owner}/{repo}/pulls/<n>/comments/<commentId>/replies\`): a \
-fixed comment names its fix commit. Replies are in English. ${
-			resolve ? 'Then resolve every thread you replied to (`resolveReviewThread`). ' : ''
-		}Finally run \`git switch --detach\`, delete the \`review/*\` branches, \
-and remove the worktrees that hold the fix commits (\`git worktree list --porcelain\`, then \`git worktree remove\` only when \
-clean) and their local branches.`,
-		{ phase: 'Submit changes', label: 'submit-changes', schema: CHANGES_SUBMITTED, isolation: 'worktree' },
+		`You are the author of this stack, bottom to top:\n${layers}\n
+Pull requests with threads to answer in this round: ${[...touched].map((n) => `#${n}`).join(', ')}.\n
+Start every command with \`cd ${wt} &&\`, except the first one, which also removes a worktree left by a stopped run: \
+\`git worktree remove --force ${wt} 2>/dev/null; git fetch origin && git worktree add --detach ${wt} origin/${prs[0].branch} && \
+cd ${wt}\`. Record the SHA of \`origin/<branch>\` of every pull request, and of \`origin/${prs[0].base}\`. List the unresolved \
+review threads of every pull request (GraphQL \`reviewThreads\`): a thread is answered in the layer its comment names ("The fix belongs to #<n>."), otherwise in its own.\n
+For each pull request, bottom to top:
+1. \`git switch -C ${prefix}/<branch> origin/<branch> && bun install --frozen-lockfile\`. Rebase the bottom layer on its base \
+(\`git rebase origin/${prs[0].base}\`), as docs/conventions/commits-and-branches.md#commits-on-a-branch requires before a push. \
+Rebase every other layer on the layer below when that one changed in this round, by its fix or by a rebase: \
+\`git rebase --onto ${prefix}/<branch below> <recorded SHA of the branch below>\`. Resolve a conflict there, with the context of \
+both layers. When you cannot resolve a conflict, stop: change no other layer and push nothing.
+2. Answer each thread of this layer: fix a blocker; fix a suggestion or decline it with a reason; answer a question. Keep each fix \
+in this layer. Use needsAuthor only for a product decision you cannot take, and do not reply to that thread.
+3. Commit every fix of the layer in one commit, \`fix: address review round ${round}\` (with the scope of the pull request \
+title), after the type-check, the tests and \`bunx biome check --write\` pass on the workspaces you touched.\n
+When every layer is done, in one command: push every branch that changed with one atomic push, so that GitHub gets all the \
+layers or none (\`git push --atomic --force-with-lease=<branch>:<recorded SHA> ... origin ${prefix}/<branch>:<branch> ...\`), \
+then, chained with \`&&\` so that nothing is posted when the push fails, reply in English to each comment you answered \
+(\`gh api repos/{owner}/{repo}/pulls/<n>/comments/<commentId>/replies\`, with <n> the pull request of the thread; a fixed \
+comment names its fix commit)${resolve ? ', and resolve every thread you replied to (`resolveReviewThread`)' : ''}.\n
+In every case, end with \`cd - && git worktree remove --force ${wt}\`. Delete the branches of this run (\`git for-each-ref \
+--format='%(refname:short)' refs/heads/${prefix}/ | xargs -r git branch -D\`) only when the push succeeded. When a changed layer \
+is not pushed, because of a rebase conflict or a failed push, keep these branches, so that the fixes stay, and name them in problem.\n
+Return the fix commit of each layer as pushed. Set problem when a rebase, the push, a reply or the cleanup fails.`,
+		{ phase: 'Fix', label: `fix:r${round}`, schema: FIXED, model: AUTHOR_MODEL },
 	)
 }
 
 // --- Rounds
 
 const handBack = []
-const reviewed = [] // every finding of every round, with the reviewers that raised it and the verdict of the verifier
+const reviewed = [] // every finding of every round, with the reviewers that raised it and the verdict of Submit review
 
 // What each reviewer raised, what the vote kept, and the kept findings it missed, per pass: the data to decide whether a
 // pass needs a specialist reviewer.
@@ -368,70 +358,48 @@ function reviewerStats() {
 	})
 }
 let clean = false
+let changed = new Map() // what the previous round changed in each layer: its fix commit, its conflict resolution
 
 for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 	log(`Round ${round}`)
-	const results = await pipeline(
-		prs,
-		async (pr) => {
-			const [findings, threads] = await parallel([() => review(pr), () => (round === 1 ? [] : checkThreads(pr))])
-			return { findings: findings || [], threads }
-		},
-		async (r, pr) => {
-			// Without the list of threads, count one open blocker thread, so that the round does not end clean
-			const unknown = r.threads ? { openThreads: 0, openBlockers: 0 } : { openThreads: 1, openBlockers: 1 }
-			const threads = r.threads || []
-			if (!r.findings.length && !threads.length) return { findings: [], published: true, ...unknown }
-			const v = await submitReview(pr, r.findings, threads, round)
-			return { ...v, openThreads: v.openThreads + unknown.openThreads, openBlockers: v.openBlockers + unknown.openBlockers }
-		},
+	// From the second round, a layer that the previous round did not change gets no reviewer
+	const reviewedPrs = round === 1 ? prs : prs.filter((pr) => changed.has(pr.number))
+	const results = (await parallel(reviewedPrs.map((pr) => () => review(pr, changed.get(pr.number))))).map(
+		(r, i) => r || { pr: reviewedPrs[i].number, found: [], missing: REVIEWERS.map((reviewer) => reviewer.model) },
 	)
+	// Two reviewers read each pull request: without both reviews, no finding is not a clean review
+	const unread = results.filter((r) => r.missing.length)
+	if (unread.length) {
+		for (const r of unread) handBack.push(`Round ${round}: #${r.pr} was not reviewed by ${r.missing.join(' and ')}`)
+		break
+	}
+	const submitted = await submitReview(results.flatMap((r) => r.found), round)
+	if (!submitted.published) {
+		handBack.push(`Round ${round}: the review was not published`)
+		break
+	}
 
-	prs.forEach((pr, i) => {
-		if (!results[i]?.published) handBack.push(`#${pr.number}: the review of round ${round} was not published`)
-	})
-	if (handBack.length) break
-
-	// A round that raised a blocker, or left a blocker thread open, calls another round.
-	const blockers = results.reduce(
-		(n, r) => n + r.findings.filter((f) => f.severity === 'blocker').length + r.openBlockers,
-		0,
-	)
-	const open = results.reduce((n, r) => n + r.findings.length + r.openThreads, 0)
-	log(`Round ${round}: ${blockers} blockers, ${open} threads to answer`)
-	if (blockers && round === MAX_ROUNDS) {
+	// A round that raised a blocker, or left a blocker thread open, calls another round
+	log(`Round ${round}: ${submitted.blockers} blockers, ${submitted.toAnswer} threads to answer`)
+	if (submitted.blockers && round === MAX_ROUNDS) {
 		handBack.push(`A blocker remains after round ${MAX_ROUNDS}`)
 		break
 	}
-	if (!open) {
+	if (!submitted.toAnswer) {
 		clean = true
 		break
 	}
 
-	const answered = await parallel(
-		prs.map((pr, i) => () =>
-			results[i].findings.length || results[i].openThreads
-				? fix(pr, round).then((f) => f || { commit: null, replies: [], failed: true })
-				: { commit: null, replies: [] },
-		),
-	)
-	const fixes = prs.map((pr, i) => ({ ...pr, commit: answered[i].commit || null, replies: answered[i].replies || [] }))
-	prs.forEach((pr, i) => {
-		if (answered[i].failed) handBack.push(`#${pr.number}: the fix agent of round ${round} did not return`)
-	})
-	for (const f of fixes) {
-		for (const r of f.replies.filter((r) => r.action === 'needs_author')) {
-			handBack.push(`#${f.number}, comment ${r.commentId}: ${r.reply}`)
-		}
-	}
-	if (handBack.length) break
-
-	const submitted = await submitChanges(fixes, !blockers)
-	if (!submitted || submitted.problem || !submitted.pushed) {
-		handBack.push(`Round ${round}: ${submitted?.problem || 'the fix commits were not submitted'}`)
+	const fixed = await fix(round, submitted.touched, !submitted.blockers)
+	if (!fixed) {
+		handBack.push(`Round ${round}: the fix agent did not return`)
 		break
 	}
-	clean = !blockers
+	for (const q of fixed.needsAuthor) handBack.push(`#${q.pr}, comment ${q.commentId}: ${q.question}`)
+	if (fixed.problem || !fixed.pushed) handBack.push(`Round ${round}: ${fixed.problem || 'the fixes were not pushed'}`)
+	if (handBack.length) break
+	changed = new Map(fixed.layers.filter((l) => l.fixCommit || l.rangeDiff).map((l) => [l.pr, l]))
+	clean = !submitted.blockers
 }
 
 // --- Result: the merge stays manual. The author merges on GitHub, or asks the agent to (docs/conventions/code-review.md#rounds).
