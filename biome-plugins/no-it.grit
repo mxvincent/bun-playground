@@ -5,7 +5,11 @@ or {
 	`it($arguments)`,
 	`it.$modifier($arguments)`,
 	`it<$types>($arguments)`,
-	`it.$modifier<$types>($arguments)`
+	`it.$modifier<$types>($arguments)`,
+	`it.$first.$second($arguments)`,
+	`it.$first.$second<$types>($arguments)`,
+	// Tagged template table, such as it.each`…`: the tag is not reachable by a code snippet.
+	JsTemplateExpression() as $template where { $template <: r"it\.[\s\S]*" }
 } as $call where {
 	register_diagnostic(
 		span = $call,
