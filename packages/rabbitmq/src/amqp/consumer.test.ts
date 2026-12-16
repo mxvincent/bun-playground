@@ -38,9 +38,9 @@ const handler = mock(() => Promise.resolve())
 
 let consumer: Consumer<typeof MeasureMessageSchema>
 
-const sendMessage = async (message: ConsumeMessage) => {
+const sendMessage = async (message: ConsumeMessage | null) => {
 	const callback = invariant(mockChannel.consume.mock.lastCall?.at(1)) as never as (
-		message: ConsumeMessage
+		message: ConsumeMessage | null
 	) => Promise<void>
 	await callback(message)
 }
@@ -150,13 +150,6 @@ describe('Consumer.consumeMessage()', () => {
 	beforeEach(async () => {
 		await consumer.start()
 	})
-
-	const sendMessage = async (message: ConsumeMessage | null) => {
-		const callback = invariant(mockChannel.consume.mock.lastCall?.at(1)) as never as (
-			message: ConsumeMessage | null
-		) => Promise<void>
-		await callback(message)
-	}
 
 	it('should process valid message successfully', async () => {
 		const content = createMeasureMessageContent()
