@@ -9,7 +9,7 @@ import {
 import { logger } from '@package/telemetry'
 
 import type { ChannelWrapper } from 'amqp-connection-manager'
-import type { ConsumeMessage } from 'amqplib'
+import type { ConsumeMessage, Options } from 'amqplib'
 
 import { AmqpParseMessageError } from '../errors/amqp-parse-message-error'
 import type { AmqpQueue } from '../types/queue'
@@ -24,6 +24,32 @@ import {
 function getMessageRetryAttempt(message: ConsumeMessage) {
 	const headers = message.properties?.headers ?? {}
 	return headers[RETRY_ATTEMPTS_HEADER] ?? 0
+}
+
+/**
+ * Returns the publish options of a retried message: the properties and headers of the original
+ * message, with the retry attempt header set.
+ * `userId` is left out, because RabbitMQ rejects a message whose `userId` is not the user of the
+ * connection that publishes it, and `clusterId` cannot be published.
+ * `expiration` is left out, because RabbitMQ applies the lower of the message TTL and the queue
+ * TTL: it would shorten the backoff of a retry queue and drop the message from the retry failure
+ * queue.
+ * The `CC` and `BCC` headers are left out, because RabbitMQ reads them as extra routing keys on
+ * every publish and would route a copy of the retried message to the queues they name.
+ */
+function getRetryPublishOptions(message: ConsumeMessage, attempt: number): Options.Publish {
+	const {
+		userId: _userId,
+		clusterId: _clusterId,
+		expiration: _expiration,
+		headers = {},
+		...properties
+	} = message.properties
+	const { CC: _cc, BCC: _bcc, ...retriedHeaders } = headers
+	return {
+		...properties,
+		headers: { ...retriedHeaders, [RETRY_ATTEMPTS_HEADER]: attempt }
+	}
 }
 
 export interface ConsumerOptions<Schema extends TSchema> {
@@ -230,11 +256,7 @@ export class Consumer<Schema extends TObject> {
 				? getRetryAttemptQueueName(this.queue, currentAttempt + 1)
 				: getRetryFailureQueueName(this.queue),
 			message.content,
-			{
-				headers: {
-					[RETRY_ATTEMPTS_HEADER]: currentAttempt + 1
-				}
-			}
+			getRetryPublishOptions(message, currentAttempt + 1)
 		)
 		return true
 	}

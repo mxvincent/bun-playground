@@ -1,5 +1,5 @@
 import { Schema, type Static } from '@package/json-schema'
-import type { ConsumeMessage } from 'amqplib'
+import type { ConsumeMessage, MessageProperties } from 'amqplib'
 
 export const MeasureMessageSchema = Schema.Object({
 	sensor: Schema.String(),
@@ -17,7 +17,7 @@ export const createMeasureMessageContent = (): MeasureMessage => {
 	return structuredClone(fakeMeasureEmittedMessage)
 }
 
-export const createFakeMessage = (content: Buffer): ConsumeMessage => {
+export const createFakeMessage = (content: Buffer, properties: Partial<MessageProperties> = {}): ConsumeMessage => {
 	return {
 		fields: {
 			consumerTag: '030053c37f8a5650bbcfeed09b442aa4',
@@ -40,7 +40,8 @@ export const createFakeMessage = (content: Buffer): ConsumeMessage => {
 			type: undefined,
 			userId: undefined,
 			appId: undefined,
-			clusterId: undefined
+			clusterId: undefined,
+			...properties
 		},
 		content
 	}
