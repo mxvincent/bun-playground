@@ -1,11 +1,15 @@
 /**
  * AMQP client
  */
-
 export type { ConsumeMessage } from 'amqplib'
 export * from './amqp/client'
+export * from './amqp/message'
 export * from './amqp/retry'
-
+export * from './amqp/types'
+/**
+ * Configuration
+ */
+export * from './config/schemas'
 /**
  * Errors
  */
@@ -18,13 +22,7 @@ export * from './errors/rabbitmq-management-api-error'
  */
 export * from './management/client'
 /**
- * JSON schemas
+ * Topology: queues and exchanges
  */
-export * from './schemas/config'
-export * from './schemas/message'
-/**
- * Types
- */
-export * from './types'
-export * from './types/queue'
-export * from './types/topic'
+export * from './topology/queue'
+export * from './topology/types'

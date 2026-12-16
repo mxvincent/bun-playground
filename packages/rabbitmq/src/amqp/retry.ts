@@ -1,4 +1,4 @@
-import type { TopicBinding, TopicConfig } from '../types/topic'
+import type { TopicBinding, TopicConfig } from '../topology/types'
 
 export const RETRY_EXCHANGE = 'retry'
 export const RETRY_ATTEMPTS_HEADER = 'x-retry-attempt'
