@@ -1,7 +1,7 @@
 import { EnvValue } from '@package/core'
 import { logger } from '@package/telemetry'
 import { PinoLoggerAdapter } from '../src'
-import { PostgresDataSource } from '../src/types/postgres-data-source'
+import { PostgresDataSource } from '../src/data-source/postgres-data-source'
 import { Author, DateContainer, Post } from './entities'
 
 export const TEST_DATABASE = 'test_typeorm'

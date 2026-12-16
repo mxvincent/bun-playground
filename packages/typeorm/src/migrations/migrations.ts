@@ -1,6 +1,6 @@
 import type { Optional } from '@package/core'
 import type { DataSource, Migration, TableColumnOptions } from 'typeorm'
-import { defaults } from './defaults'
+import { defaults } from '../resource/defaults'
 
 export const timestampColumn = (
 	options: Pick<TableColumnOptions, 'name'> & Optional<Pick<TableColumnOptions, 'isNullable' | 'default'>>
