@@ -25,7 +25,7 @@ export type PullRequest = {
 	workspaces: Workspace[]
 }
 
-export const COMMIT_TYPES = ['feat', 'fix', 'refactor', 'perf', 'test', 'docs', 'style', 'ci', 'chore']
+export const COMMIT_TYPES = ['feat', 'fix', 'refactor', 'perf', 'test', 'docs', 'style', 'ci', 'workflow', 'chore']
 export const KIND_LABELS = ['bug', 'test', 'performance', 'refactor', 'documentation', 'enhancement']
 export const NO_CHANGESET_LABEL = 'no-changeset'
 export const RELEASE_AUTHOR = 'github-actions[bot]'

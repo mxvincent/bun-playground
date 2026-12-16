@@ -173,6 +173,7 @@ BREAKING CHANGE: <description>   # only for a breaking change
 | `docs` | Documentation only |
 | `style` | Formatting only, no change to the code meaning |
 | `ci` | CI workflows and actions |
+| `workflow` | The agent tooling under `.claude/`: workflows, hooks, skills, agents and settings, with the conventions they run |
 | `chore` | Dependency upgrades, build tooling, Docker, and everything else a reader of the changelog does not care about |
 | `release` | Reserved for the automated release commit. MUST NOT be used by hand |
 
