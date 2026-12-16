@@ -29,14 +29,13 @@ jobs:
         uses: ./.github/actions/release-metadata
       - name: 'Run changeset action'
         id: changeset
-        uses: changesets/action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        uses: changesets/action@v2
         with:
-          version: scripts/changeset-version.sh
-          publish: bunx changeset tag
-          commit: ${{ steps.metadata.outputs.release-commit-title }}
-          title: ${{ steps.metadata.outputs.release-commit-title }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          version-script: scripts/changeset-version.sh
+          publish-script: bunx changeset git-tag
+          commit-message: ${{ steps.metadata.outputs.release-commit-title }}
+          pr-title: ${{ steps.metadata.outputs.release-commit-title }}
       - name: Dispatch docker-build workflow
         id: docker-build-dispatch
         if: steps.changeset.outputs.published == 'true'
@@ -45,4 +44,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           applications-directory: ${{ github.workspace }}/applications
-          published-packages: ${{ steps.changeset.outputs.publishedPackages }}
+          published-packages: ${{ steps.changeset.outputs.published-packages }}
