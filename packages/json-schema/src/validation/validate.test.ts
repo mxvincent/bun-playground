@@ -1,4 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'bun:test'
+import { JWTConfigSchema } from '@package/core'
 import {
 	createValidationFunction,
 	getValidationFunction,
@@ -132,4 +133,34 @@ describe('getValidationFunction()', () => {
 it('createValidationFunction() types the payload with the static type of the schema', () => {
 	const validateName = createValidationFunction(Type.Object({ name: Type.String() }), { coerce: false })
 	expectTypeOf(validateName).returns.toEqualTypeOf<{ name: string }>()
+})
+
+describe('validate() with JWTConfigSchema', () => {
+	const audience = 'https://api.example.com'
+	const issuer = 'https://auth.example.com'
+	const jwksUri = 'https://auth.example.com/jwks'
+
+	it.each<{ description: string; config: Record<string, unknown> }>([
+		{ description: 'symmetric', config: { algorithm: 'HS256', secret: 'secret', audience, issuer } },
+		{ description: 'asymmetric', config: { algorithm: 'RS256', jwksUri, audience, issuer } }
+	])('accepts a $description configuration and keeps its properties', ({ config }) => {
+		expect<unknown>(validate(JWTConfigSchema, structuredClone(config))).toStrictEqual(config)
+	})
+
+	it.each<{ description: string; config: Record<string, unknown> }>([
+		{
+			description: 'both a secret and a JWKS URI',
+			config: { algorithm: 'HS256', secret: 'secret', jwksUri, audience, issuer }
+		},
+		{
+			description: 'a secret with an asymmetric algorithm',
+			config: { algorithm: 'RS256', secret: 'secret', audience, issuer }
+		},
+		{ description: 'a JWKS URI with a symmetric algorithm', config: { algorithm: 'HS256', jwksUri, audience, issuer } },
+		{ description: 'no algorithm', config: { secret: 'secret', audience, issuer } }
+	])('rejects a configuration with $description', ({ config }) => {
+		expect(() => validate(JWTConfigSchema, config)).toThrow(
+			expect.objectContaining({ constructor: JsonSchemaValidationError, message: 'JSON schema validation failed' })
+		)
+	})
 })
