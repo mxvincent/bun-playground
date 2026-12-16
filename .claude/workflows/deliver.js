@@ -1,13 +1,13 @@
 export const meta = {
 	name: 'deliver',
-	description: 'Take a need from its issues to the merge: plan, then implement, open the pull requests and run review-stack',
+	description: 'Take a need from its issues to pull requests ready to merge: plan, then implement, open the pull requests and run review-stack',
 	whenToUse:
-		'Two runs. Plan: { need: string } creates the issues and returns the plan for the author to validate. Deliver: { stacks: number[][] (issue numbers, bottom to top, one array per stack or independent pull request), merge?: boolean (default true) }',
+		'Two runs. Plan: { need: string } creates the issues and returns the plan for the author to validate. Deliver: { stacks: number[][] (issue numbers, bottom to top, one array per stack or independent pull request)}',
 	phases: [
 		{ title: 'Plan', detail: 'search the issues, create the issue, or a milestone and its issues, group them into stacks' },
 		{ title: 'Implement', detail: 'one agent per layer, bottom to top; independent stacks in parallel' },
 		{ title: 'Submit', detail: 'open the pull requests of each stack, with assignee and labels' },
-		{ title: 'Review', detail: 'review-stack on each stack, up to the merge' },
+		{ title: 'Review', detail: 'review-stack on each stack, until it is ready to merge' },
 	],
 }
 
@@ -96,7 +96,6 @@ and do not create branches. List in questions the product decisions the author m
 
 // --- Deliver: a validated plan, one array of issue numbers per stack, bottom to top.
 
-const MERGE = args.merge !== false
 const stacks = args.stacks
 log(`Delivering ${stacks.map((s) => s.map((n) => `#${n}`).join(' <- ')).join(', ')}`)
 
@@ -149,8 +148,8 @@ const results = await pipeline(
 		return { prs: submitted.prs }
 	},
 	async ({ error, prs }) => {
-		if (error) return { merged: false, handBack: [error] }
-		return (await workflow('review-stack', { prs, merge: MERGE })) || { merged: false, handBack: ['review-stack did not return'] }
+		if (error) return { ready: false, handBack: [error] }
+		return (await workflow('review-stack', { prs })) || { ready: false, handBack: ['review-stack did not return'] }
 	},
 )
 

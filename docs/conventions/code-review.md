@@ -90,9 +90,12 @@ author of the pull request drives them and merges.
 5. **Next round or merge.**
    - When the round raised a blocker, or a blocker thread is still open, another round starts from
      step 1. When a third round still raises a blocker, the author takes over.
-   - Otherwise, the author resolves the threads they answered. Once no thread is open, the stack is
-     rebased and pushed, its checks are green, and it is merged (see
-     [commits-and-branches.md](./commits-and-branches.md#merging)).
+   - Otherwise, the author resolves the threads they answered. Once no thread is open, the pull
+     request or the stack is ready to merge.
+
+The merge stays manual: the author merges on GitHub, or asks the agent to. Before the merge, the
+stack is rebased and pushed, and its checks are green (see
+[commits-and-branches.md](./commits-and-branches.md#merging)).
 
 The release pull request is out of these rounds: the repository admin merges it (see
 [versioning.md](./versioning.md#release-pipeline)).
@@ -100,8 +103,8 @@ The release pull request is out of these rounds: the repository admin merges it 
 ### Run by the local agent
 
 The `review-stack` workflow (`.claude/workflows/review-stack.js`) runs these rounds on a pull
-request or a stack, from the review to the merge, and runs in parallel every step that does not
-depend on another. The `deliver` workflow (`.claude/workflows/deliver.js`) starts from the need: it
+request or a stack, until it is ready to merge, and runs in parallel every step that does not
+depend on another. No workflow merges. The `deliver` workflow (`.claude/workflows/deliver.js`) starts from the need: it
 creates the issues, implements them, opens the pull requests and runs `review-stack` on each stack.
 The agent hands back to the author when a finding needs a product decision, when a conflict or a red
 check resists a fix, or when a third round still raises a blocker.
