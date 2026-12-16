@@ -104,7 +104,9 @@ use them when the meaning applies.
 - `…Manager`, `…Helper`, `…Util`, `…Data`, `…Info` MUST NOT be used as suffixes. They describe
   nothing. Name the thing after what it does. The Biome plugin
   `biome-plugins/no-vague-type-suffix.grit` reports a class, interface, type alias or enum whose
-  name ends with one of them. It does not check functions, variables or class expressions.
+  name ends with one of them. It does not check functions, variables or class expressions. It
+  checks a decorated class only when its decorators are simple: a dotted name, with arguments that
+  nest parentheses at most once and hold no parenthesis in a string, and no type arguments.
 
 ## Database objects
 
