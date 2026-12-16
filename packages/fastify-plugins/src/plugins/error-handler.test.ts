@@ -140,6 +140,22 @@ describe('logs', () => {
 		expect(errorLogSpy).toHaveBeenCalledWith(expect.anything(), 'Unhandled error')
 	})
 
+	test('logs the request id, method, URL and route, without its headers', async () => {
+		await app.inject({
+			url: '/internal?page=2',
+			headers: { authorization: 'Bearer token', cookie: 'session=secret' }
+		})
+		expect(errorLogSpy.mock.calls[0]?.[0]).toStrictEqual({
+			error: expect.any(Error),
+			request: {
+				id: expect.any(String),
+				method: 'GET',
+				url: '/internal?page=2',
+				route: '/internal'
+			}
+		})
+	})
+
 	test('logs a BaseError with a 5xx status code as an error, with its context', async () => {
 		await app.inject({ url: '/unavailable' })
 		expect(errorLogSpy).toHaveBeenCalledWith(

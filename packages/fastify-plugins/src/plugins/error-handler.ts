@@ -32,6 +32,17 @@ const isFastifyClientError = (error: FastifyError): boolean =>
 	error.statusCode >= 400 &&
 	error.statusCode < 500
 
+/**
+ * The request fields that the error log carries.
+ * The whole request must not be logged: its headers (cookies, authorization) and raw headers hold credentials.
+ */
+const serializeRequest = (request: FastifyRequest) => ({
+	id: request.id,
+	method: request.method,
+	url: request.url,
+	route: request.routeOptions.url
+})
+
 export const fastifyErrorHandler: FastifyPluginAsync = plugin(
 	async (app: FastifyInstance): Promise<void> => {
 		// Route preParsing hooks run after the application ones: appending this hook makes it see the stream that Fastify reads
@@ -44,7 +55,7 @@ export const fastifyErrorHandler: FastifyPluginAsync = plugin(
 			// Expected errors (4xx) are logged with the response by fastifyRequestLogger: only log the others
 			const isExpected = (error instanceof BaseError && error.statusCode < 500) || isFastifyClientError(error)
 			if (!isExpected) {
-				app.log.error({ error, request }, 'Unhandled error')
+				app.log.error({ error, request: serializeRequest(request) }, 'Unhandled error')
 			}
 
 			if (error instanceof BaseError) {
