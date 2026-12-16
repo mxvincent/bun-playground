@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn, test } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { BaseError, ResourceNotFoundError } from '@package/errors'
 import Fastify from 'fastify'
 import { fastifyErrorHandler } from './error-handler'
@@ -52,7 +52,7 @@ afterAll(async () => {
 	await app.close()
 })
 
-it('responds to a BaseError with its status code and its JSON body', async () => {
+test('responds to a BaseError with a 4xx status code with its JSON body', async () => {
 	const response = await app.inject({ url: '/missing' })
 	expect({ statusCode: response.statusCode, body: response.json() }).toStrictEqual({
 		statusCode: 404,
@@ -74,7 +74,7 @@ test.each<{ url: string; statusCode: number }>([
 	})
 })
 
-it('responds to an unexpected error with a generic 500, without its message', async () => {
+test('responds to an unexpected error with a generic 500, without its message', async () => {
 	const response = await app.inject({ url: '/internal' })
 	expect({ statusCode: response.statusCode, body: response.json<unknown>() }).toStrictEqual({
 		statusCode: 500,
@@ -82,7 +82,7 @@ it('responds to an unexpected error with a generic 500, without its message', as
 	})
 })
 
-it('responds to an error with a status code that Fastify did not produce with a generic 500', async () => {
+test('responds to an error with a status code that Fastify did not produce with a generic 500', async () => {
 	const response = await app.inject({ url: '/upstream' })
 	expect({ statusCode: response.statusCode, body: response.json<unknown>() }).toStrictEqual({
 		statusCode: 500,
@@ -90,7 +90,7 @@ it('responds to an error with a status code that Fastify did not produce with a 
 	})
 })
 
-it('keeps the response of a Fastify client error', async () => {
+test('keeps the response of a Fastify client error', async () => {
 	const response = await app.inject({ method: 'POST', url: '/validated', payload: {} })
 	expect({ statusCode: response.statusCode, code: response.json<{ code: string }>().code }).toStrictEqual({
 		statusCode: 400,
@@ -112,7 +112,7 @@ describe('logs', () => {
 		consoleLogSpy.mockRestore()
 	})
 
-	it('logs an unexpected error as an error', async () => {
+	test('logs an unexpected error as an error', async () => {
 		await app.inject({ url: '/internal' })
 		expect(errorLogSpy).toHaveBeenCalledWith(expect.anything(), 'Unhandled error')
 	})
@@ -127,17 +127,17 @@ describe('logs', () => {
 		)
 	})
 
-	it('logs an error with a 4xx status code that Fastify did not produce as an error', async () => {
+	test('logs an error with a 4xx status code that Fastify did not produce as an error', async () => {
 		await app.inject({ url: '/upstream' })
 		expect(errorLogSpy).toHaveBeenCalledWith(expect.anything(), 'Unhandled error')
 	})
 
-	it('does not log an expected 4xx error as an error', async () => {
+	test('does not log an expected 4xx error as an error', async () => {
 		await app.inject({ url: '/missing' })
 		expect(errorLogSpy).not.toHaveBeenCalled()
 	})
 
-	it('does not print errors on the console', async () => {
+	test('does not print errors on the console', async () => {
 		await app.inject({ url: '/missing' })
 		expect(consoleLogSpy).not.toHaveBeenCalled()
 	})
