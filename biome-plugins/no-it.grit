@@ -8,6 +8,8 @@ or {
 	`it.$modifier<$types>($arguments)`,
 	`it.$first.$second($arguments)`,
 	`it.$first.$second<$types>($arguments)`,
+	`it.$first.$second.$third($arguments)`,
+	`it.$first.$second.$third<$types>($arguments)`,
 	// Tagged template table, such as it.each`…`: the tag is not reachable by a code snippet.
 	JsTemplateExpression() as $template where { $template <: r"it\.[\s\S]*" }
 } as $call where {
