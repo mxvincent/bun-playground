@@ -1,5 +1,15 @@
 # @package/fastify-plugins
 
+## 2.0.1
+
+### Patch Changes
+
+- [#401](https://github.com/mxvincent/bun-playground/pull/401) [`0b8f7a9`](https://github.com/mxvincent/bun-playground/commit/0b8f7a92de9b2482c1d7c81070708bb978f413c7) Thanks [@mxvincent](https://github.com/mxvincent)! - The error handler answers a `BaseError` with a status code of 500 or above with `{ statusCode, code, message }` only, where `message` is `Internal server error`: the context of a server error (a file path, a variable name, an internal URL) no longer reaches the HTTP client. The full error is still logged. A client error (4xx) keeps its `toJSON()` body.
+
+- Updated dependencies [[`689346a`](https://github.com/mxvincent/bun-playground/commit/689346a75743a2e3a52fad974bec57f5d254d7e8)]:
+  - @package/json-schema@0.2.1
+  - @package/telemetry@0.2.1
+
 ## 2.0.0
 
 ### Patch Changes

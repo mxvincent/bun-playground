@@ -1,5 +1,26 @@
 # @package/rabbitmq
 
+## 0.3.0
+
+### Minor Changes
+
+- [#391](https://github.com/mxvincent/bun-playground/pull/391) [`2d8dfde`](https://github.com/mxvincent/bun-playground/commit/2d8dfde2e25f84a463aa821a1af23386151c9b3e) Thanks [@mxvincent](https://github.com/mxvincent)! - `RabbitMQManagementAPIError` extends `AmqpBaseError` (and so `BaseError`) with the code `RABBITMQ_MANAGEMENT_API_ERROR`. Breaking: the HTTP status of the RabbitMQ management API response moves from `statusCode` to `responseStatus`, and `statusText` becomes `responseStatusText`; the error also carries the `requestUrl`, and `toJSON()` returns all three. `statusCode` is now the status a service returns to its own client and stays 500. `error.name` becomes `'RabbitMQManagementAPIError'` instead of `'Error'`, and `toString()` returns `'[RABBITMQ_MANAGEMENT_API_ERROR] <message>'` instead of `'Error: <message>'`. A Fastify service that lets the error reach `fastifyErrorHandler` now answers with a 500 whose body is the error's `toJSON()` instead of the generic `InternalServerError`; #400 changes that handler so the body of a 5xx error hides its context, `requestUrl` included. Consumers read `error.responseStatus` and `error.responseStatusText` instead of `error.statusCode` and `error.statusText`, pass `{ requestUrl, responseStatus, responseStatusText }` to the constructor instead of `{ statusCode, statusText }`, and update any check on `error.name` or `error.toString()`.
+
+- [#360](https://github.com/mxvincent/bun-playground/pull/360) [`6af3748`](https://github.com/mxvincent/bun-playground/commit/6af3748e2666d503d6d7f24464d895142b78f492) Thanks [@mxvincent](https://github.com/mxvincent)! - Throw the existing typed errors instead of a plain `Error`: `AmqpClientError` when `getDefaultChannel()` or `getConnectionManager()` is called before the client is initialized, `AmqpConfigError` when `AmqpQueue.argumentEquals()` compares queues with different names, and `RabbitMQManagementAPIError` (with the response status) when `getQueue()` receives a status other than 200 or 404. Messages do not change.
+
+### Patch Changes
+
+- [#345](https://github.com/mxvincent/bun-playground/pull/345) [`689346a`](https://github.com/mxvincent/bun-playground/commit/689346a75743a2e3a52fad974bec57f5d254d7e8) Thanks [@mxvincent](https://github.com/mxvincent)! - Align the code with the code-style rules that Biome now enforces: exported functions are arrow functions assigned to a `const`, non-null assertions are replaced by narrowing, and Node.js builtins are imported with the `node:` prefix. No export is renamed or removed, and behavior does not change.
+
+- [#459](https://github.com/mxvincent/bun-playground/pull/459) [`2ee1042`](https://github.com/mxvincent/bun-playground/commit/2ee1042117a536175912060f2cc289b94b9d1aac) Thanks [@mxvincent](https://github.com/mxvincent)! - A consumer with `logMessageContent: false` no longer logs the content of a failed message. The content was logged for every message that failed in the handler or could not be parsed.
+
+- [#458](https://github.com/mxvincent/bun-playground/pull/458) [`32ae423`](https://github.com/mxvincent/bun-playground/commit/32ae423a27aa041d04bad9ab5f0425c73c4c2194) Thanks [@mxvincent](https://github.com/mxvincent)! - A message sent to a retry queue keeps the properties and headers of the failed message (trace context, `contentType`, `messageId`, `correlationId`, `timestamp`, `deliveryMode` and the others). Only the retry attempt header changes. `userId` is left out, because RabbitMQ rejects a message whose `userId` is not the user of the publishing connection. `expiration` is left out, because it would shorten the TTL of the retry queues. The `CC` and `BCC` headers are left out, because RabbitMQ would route a copy of the retried message to the queues they name.
+
+- Updated dependencies [[`689346a`](https://github.com/mxvincent/bun-playground/commit/689346a75743a2e3a52fad974bec57f5d254d7e8), [`90fde15`](https://github.com/mxvincent/bun-playground/commit/90fde158079cdee868fb41ef915912a9d43a1454), [`607bb09`](https://github.com/mxvincent/bun-playground/commit/607bb09cbff3f25d557b839f08050ba716c958e9)]:
+  - @package/core@0.3.0
+  - @package/json-schema@0.2.1
+  - @package/telemetry@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

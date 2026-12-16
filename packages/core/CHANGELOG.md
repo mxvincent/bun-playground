@@ -1,5 +1,25 @@
 # @package/core
 
+## 0.3.0
+
+### Minor Changes
+
+- [#390](https://github.com/mxvincent/bun-playground/pull/390) [`90fde15`](https://github.com/mxvincent/bun-playground/commit/90fde158079cdee868fb41ef915912a9d43a1454) Thanks [@mxvincent](https://github.com/mxvincent)! - The auth errors extend `AuthorizationError` from `@package/errors`, so they are instances of `BaseError` and carry a `statusCode`:
+
+  - `AuthError`: code `AUTH_ERROR`, status 401. Its constructor takes an optional `details` parameter, `new AuthError(message, details?)`, exposed as the `details` field.
+  - `AuthTokenError`: code `INVALID_TOKEN`, status 401. Its `details` are typed by the exported `AuthTokenErrorDetails` type.
+  - `AuthJWKSError`: code `AUTH_JWKS_ERROR` (it inherited `AUTH_ERROR` before), status 500.
+
+  `toJSON()` changes shape from `{ error, message, details }` to `{ statusCode, message, code, details }`: a consumer that reads `error` from the serialized error must read `code` instead.
+
+  `details.reason` of an `AuthTokenError` is no longer the raw jsonwebtoken message, which could reveal the expected audience or issuer to the client. It is a stable code of the exported `AuthTokenErrorReason` type: `malformed`, `invalid-signature`, `invalid-algorithm`, `invalid-audience`, `invalid-issuer`, `invalid-subject`, `invalid-jwt-id`, `invalid-nonce`, `invalid-claims`, or `invalid` for any other failure. A consumer that matched on the message text must match on these codes instead.
+
+- [#356](https://github.com/mxvincent/bun-playground/pull/356) [`607bb09`](https://github.com/mxvincent/bun-playground/commit/607bb09cbff3f25d557b839f08050ba716c958e9) Thanks [@mxvincent](https://github.com/mxvincent)! - Throw typed errors that extend `BaseError`, each with its own `code`: `MissingEnvironmentVariableError` (`EnvValue`), `ContextNotInitializedError` (`AsyncStore`), `InvalidRandomStringParameterError` (`RandomStringGenerator`), `PackageRootNotFoundError` (`getPackageRootPath`) and `FileNotReadableError` (`readJsonFileSync`). Messages do not change, and the errors are still instances of `Error`.
+
+### Patch Changes
+
+- [#345](https://github.com/mxvincent/bun-playground/pull/345) [`689346a`](https://github.com/mxvincent/bun-playground/commit/689346a75743a2e3a52fad974bec57f5d254d7e8) Thanks [@mxvincent](https://github.com/mxvincent)! - Align the code with the code-style rules that Biome now enforces: exported functions are arrow functions assigned to a `const`, non-null assertions are replaced by narrowing, and Node.js builtins are imported with the `node:` prefix. No export is renamed or removed, and behavior does not change.
+
 ## 0.2.0
 
 ### Minor Changes
