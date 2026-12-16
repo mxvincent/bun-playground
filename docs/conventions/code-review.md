@@ -93,6 +93,7 @@ author of the pull request drives them and merges.
    (`event: COMMENT`); the `blocker:` prefix carries the severity. It also reads the reply of the
    author on each open thread and the code: it resolves a settled thread (the fix resolves the
    finding, or the reason to decline holds), and replies with the point still wrong on the others.
+   A thread the author has not answered yet stays open, without a reply.
 4. **Answer.** The author answers every comment. A blocker MUST be fixed. A suggestion is fixed or
    declined with a reason. A question gets an answer.
 5. **Next round or merge.**
@@ -113,8 +114,8 @@ The release pull request is out of these rounds: the repository admin merges it 
 The `review-stack` workflow (`.claude/workflows/review-stack.js`) runs these rounds on a pull
 request or a stack, until it is ready to merge. The reviewers of all pull requests run in parallel;
 one agent verifies and publishes for the whole stack. One author agent answers a round for the whole
-stack, in one worktree of its own: it fixes the layers bottom to top, rebasing each layer on the one
-below as it goes, so it sees a conflict when it creates it and tests each layer on its real base.
+stack, in one worktree of its own: it rebases the bottom layer on an up-to-date base, then fixes the
+layers bottom to top, rebasing each layer on the one below as it goes, so it sees a conflict when it creates it and tests each layer on its real base.
 Then it pushes every changed layer, replies in the threads and removes its worktree, in one command.
 No workflow merges. The `deliver` workflow (`.claude/workflows/deliver.js`) starts from the need: it
 creates the issues, implements them, opens the pull requests and runs `review-stack` on each stack.

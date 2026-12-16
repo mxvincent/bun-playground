@@ -6,7 +6,7 @@ export const meta = {
 		'A pull request or a stack is ready for review. Args: { prs?: number[] (bottom to top, defaults to the checked out stack or pull request)}',
 	phases: [
 		{ title: 'Discover', detail: 'pull requests, branches and bases, bottom to top' },
-		{ title: 'Review', detail: 'two reviewers per pull request; from the second round, on the fix commits only' },
+		{ title: 'Review', detail: 'two reviewers per pull request; from the second round, on what the previous round changed only' },
 		{ title: 'Submit review', detail: 'one agent per stack: duplicates, verification, layer of each fix, publication, open threads' },
 		{ title: 'Fix', detail: 'one agent per stack, in one worktree: layers bottom to top, then one push and the replies' },
 	],
@@ -91,7 +91,7 @@ const SUBMITTED = {
 				properties: {
 					pr: { type: 'integer' },
 					url: { type: 'string' },
-					posted: { type: 'integer', description: 'Findings posted, inline or in the body of the review' },
+					posted: { type: 'integer', description: 'Findings posted, one inline comment each' },
 				},
 				required: ['pr', 'url', 'posted'],
 			},
@@ -128,7 +128,7 @@ const FIXED = {
 						type: ['string', 'null'],
 						description:
 							'When you resolved a rebase conflict in this layer, the arguments of `git range-diff` that show it, ' +
-							'`<recorded SHA of the branch below>..<recorded SHA of this branch> <new head of the branch below>..<new head of this branch>`; null otherwise',
+							'`<recorded SHA of its base>..<recorded SHA of this branch> <new head of its base>..<new head of this branch>`; null otherwise',
 					},
 				},
 				required: ['pr', 'fixCommit', 'rangeDiff'],
@@ -242,10 +242,10 @@ request whose review raised it, at the same line, with the body followed by the 
 \`gh api repos/{owner}/{repo}/pulls/<n>/reviews\` with \`event: COMMENT\` on its head commit: GitHub does not let the author \
 request changes on their own pull request. The body says "Review round ${round}" and counts the findings per \
 severity. Post each body as given.
-6. For each open thread, read the reply of the author and the code at the head of its branch. When the fix resolves the finding \
-or the reason to decline holds, and no finding you confirmed has its id, resolve it (\`resolveReviewThread\`). Otherwise leave it \
-open and reply in it (\`addPullRequestReviewThreadReply\`) with what is still wrong, or with the body of the confirmed finding \
-that has its id.\n
+6. For each open thread, read the reply of the author and the code at the head of its branch. When the author has not replied \
+in it, leave it open, do not reply in it, and do not resolve it. When the fix resolves the finding or the reason to decline \
+holds, and no finding you confirmed has its id, resolve it (\`resolveReviewThread\`). Otherwise leave it open and reply in it \
+(\`addPullRequestReviewThreadReply\`) with what is still wrong, or with the body of the confirmed finding that has its id.\n
 Do not change the working tree and do not check out a branch: read files with \`git show origin/<branch>:<path>\` after \
 \`git fetch origin\`.\n\nFindings, each with the pull request whose review raised it:\n${JSON.stringify(
 			findings.map((f, index) => ({ index, ...f })),
@@ -309,12 +309,14 @@ function fix(round, touched, resolve) {
 Pull requests with threads to answer in this round: ${[...touched].map((n) => `#${n}`).join(', ')}.\n
 Start every command with \`cd ${wt} &&\`, except the first one, which also removes a worktree left by a stopped run: \
 \`git worktree remove --force ${wt} 2>/dev/null; git fetch origin && git worktree add --detach ${wt} origin/${prs[0].branch} && \
-cd ${wt}\`. Record the SHA of \`origin/<branch>\` of every pull request. List the unresolved review threads of every pull request \
-(GraphQL \`reviewThreads\`): a thread is answered in the layer its comment names ("The fix belongs to #<n>."), otherwise in its own.\n
+cd ${wt}\`. Record the SHA of \`origin/<branch>\` of every pull request, and of \`origin/${prs[0].base}\`. List the unresolved \
+review threads of every pull request (GraphQL \`reviewThreads\`): a thread is answered in the layer its comment names ("The fix belongs to #<n>."), otherwise in its own.\n
 For each pull request, bottom to top:
-1. \`git switch -C ${prefix}/<branch> origin/<branch> && bun install --frozen-lockfile\`. When the layer below changed in this \
-round, rebase on it: \`git rebase --onto ${prefix}/<branch below> <recorded SHA of the branch below>\`, and resolve a conflict \
-there, with the context of both layers.
+1. \`git switch -C ${prefix}/<branch> origin/<branch> && bun install --frozen-lockfile\`. Rebase the bottom layer on its base \
+(\`git rebase origin/${prs[0].base}\`), as docs/conventions/commits-and-branches.md#commits-on-a-branch requires before a push. \
+Rebase every other layer on the layer below when that one changed in this round, by its fix or by a rebase: \
+\`git rebase --onto ${prefix}/<branch below> <recorded SHA of the branch below>\`. Resolve a conflict there, with the context of \
+both layers.
 2. Answer each thread of this layer: fix a blocker; fix a suggestion or decline it with a reason; answer a question. Keep each fix \
 in this layer. Use needsAuthor only for a product decision you cannot take, and do not reply to that thread.
 3. Commit every fix of the layer in one commit, \`fix: address review round ${round}\` (with the scope of the pull request \
