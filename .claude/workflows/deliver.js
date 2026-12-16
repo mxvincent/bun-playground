@@ -112,7 +112,7 @@ versioning.md asks for one. Before committing, the type-check and the tests of t
 --write .\` must pass. Make one commit whose message follows "Commit messages" and carries \`Closes #${issue}\`, then \`git push -u \
 origin <branch>\` and \`git switch --detach\`, so that the branch is free for the other steps. Do not open a pull request. When the \
 issue needs a product decision you cannot take, stop and set problem.`,
-			{ phase: 'Implement', label: `implement:#${issue}`, schema: IMPLEMENTED, isolation: 'worktree' },
+			{ phase: 'Implement', label: `implement:#${issue}`, schema: IMPLEMENTED, isolation: 'worktree', model: 'opus' },
 		)
 		if (!done || done.problem) return { error: `#${issue}: ${done?.problem || 'the implementation agent did not return'}`, layers }
 		layers.push({ issue, ...done })
