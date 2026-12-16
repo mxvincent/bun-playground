@@ -13,13 +13,12 @@ export * from './pagination/helpers'
 export * from './pagination/pagination'
 export * from './pagination/types'
 /**
+ * Query
+ */
+export * from './query/page-query-parameters'
+export * from './query/types'
+/**
  * Sort
  */
 export * from './sort/guards'
 export * from './sort/sort'
-
-/**
- * Export types
- */
-export * from './types/page-query-parameters'
-export * from './types/path-of'
