@@ -52,6 +52,14 @@ describe('checkTitle()', () => {
 		expect(checkTitle(createPullRequest({ title: 'fix(core): accept `JWT` tokens' }))).toEqual([])
 	})
 
+	test('accepts the `workflow` type for the agent tooling', () => {
+		const pullRequest = createPullRequest({
+			title: 'workflow(review-stack): answer a review round once per stack',
+			changedFiles: ['.claude/workflows/review-stack.js']
+		})
+		expect(checkTitle(pullRequest)).toEqual([])
+	})
+
 	test.each<{ title: string; error: string }>([
 		{ title: 'reject expired tokens', error: 'The title must follow' },
 		{ title: 'build(core): reject expired tokens', error: 'The type `build` is not allowed' },
