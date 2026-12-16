@@ -116,11 +116,12 @@ request or a stack, until it is ready to merge. The reviewers of all pull reques
 one agent verifies and publishes for the whole stack. One author agent answers a round for the whole
 stack, in one worktree of its own: it rebases the bottom layer on an up-to-date base, then fixes the
 layers bottom to top, rebasing each layer on the one below as it goes, so it sees a conflict when it creates it and tests each layer on its real base.
-Then it pushes every changed layer, replies in the threads and removes its worktree, in one command.
+Then, in one command, it pushes every changed layer in one atomic push, replies in the threads only when
+the push succeeds, and removes its worktree. A reviewer that does not return runs once more.
 No workflow merges. The `deliver` workflow (`.claude/workflows/deliver.js`) starts from the need: it
 creates the issues, implements them, opens the pull requests and runs `review-stack` on each stack.
-The agent hands back to the author when a finding needs a product decision, when a conflict or a red
-check resists a fix, or when a third round still raises a blocker.
+The agent hands back to the author when a pull request misses a review, when a finding needs a product
+decision, when a conflict or a red check resists a fix, or when a third round still raises a blocker.
 
 ## Comments
 
