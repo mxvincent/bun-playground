@@ -204,7 +204,7 @@ describe('Consumer retry on handler failure', () => {
 		handler.mockImplementation(() => Promise.resolve())
 	})
 
-	it.each([
+	test.each([
 		[undefined, 'test-queue.retry-1', 1],
 		[1, 'test-queue.retry-2', 2],
 		[2, 'test-queue.retry-failure', 3]
@@ -227,7 +227,6 @@ describe('Consumer retry on handler failure', () => {
 			priority: 5,
 			correlationId: CORRELATION_ID,
 			replyTo: 'reply-queue',
-			expiration: '60000',
 			messageId: MESSAGE_ID,
 			timestamp: TIMESTAMP,
 			type: 'measure-emitted',
@@ -246,7 +245,6 @@ describe('Consumer retry on handler failure', () => {
 					priority: 5,
 					correlationId: CORRELATION_ID,
 					replyTo: 'reply-queue',
-					expiration: '60000',
 					messageId: MESSAGE_ID,
 					timestamp: TIMESTAMP,
 					type: 'measure-emitted',
@@ -256,17 +254,29 @@ describe('Consumer retry on handler failure', () => {
 		])
 	})
 
-	test('leaves out the user id and the cluster id of the failed message', async () => {
+	test('leaves out the user id, the cluster id and the expiration of the failed message', async () => {
 		const message = createFakeMessage(jsonToBuffer(createMeasureMessageContent()), {
 			userId: 'publisher',
-			clusterId: 'cluster'
+			clusterId: 'cluster',
+			expiration: '60000'
 		})
 		await sendMessage(message)
 		const options = invariant(mockChannel.sendToQueue.mock.lastCall?.[2])
-		expect(['userId' in options, 'clusterId' in options]).toStrictEqual([false, false])
+		expect(['userId' in options, 'clusterId' in options, 'expiration' in options]).toStrictEqual([false, false, false])
 	})
 
-	it('acks the failed message once it is sent to a retry queue', async () => {
+	test('leaves out the CC and BCC headers of the failed message', async () => {
+		const message = createFakeMessage(jsonToBuffer(createMeasureMessageContent()), {
+			headers: { traceparent: TRACEPARENT, CC: ['orders.audit'], BCC: ['orders.archive'] }
+		})
+		await sendMessage(message)
+		expect(mockChannel.sendToQueue.mock.lastCall?.[2]?.headers).toStrictEqual({
+			traceparent: TRACEPARENT,
+			[RETRY_ATTEMPTS_HEADER]: 1
+		})
+	})
+
+	test('acks the failed message once it is sent to a retry queue', async () => {
 		const calls: string[] = []
 		mockChannel.sendToQueue.mockImplementationOnce(() => {
 			calls.push('sendToQueue')
@@ -281,7 +291,7 @@ describe('Consumer retry on handler failure', () => {
 		expect(mockChannel.ack).toHaveBeenCalledWith(message)
 	})
 
-	it('nacks the failed message instead of retrying it when retry attempts are disabled', async () => {
+	test('nacks the failed message instead of retrying it when retry attempts are disabled', async () => {
 		const withoutRetry = new Consumer(mockClient as never, {
 			queue,
 			schema: MeasureMessageSchema,

@@ -31,12 +31,24 @@ function getMessageRetryAttempt(message: ConsumeMessage) {
  * message, with the retry attempt header set.
  * `userId` is left out, because RabbitMQ rejects a message whose `userId` is not the user of the
  * connection that publishes it, and `clusterId` cannot be published.
+ * `expiration` is left out, because RabbitMQ applies the lower of the message TTL and the queue
+ * TTL: it would shorten the backoff of a retry queue and drop the message from the retry failure
+ * queue.
+ * The `CC` and `BCC` headers are left out, because RabbitMQ reads them as extra routing keys on
+ * every publish and would route a copy of the retried message to the queues they name.
  */
 function getRetryPublishOptions(message: ConsumeMessage, attempt: number): Options.Publish {
-	const { userId: _userId, clusterId: _clusterId, headers, ...properties } = message.properties
+	const {
+		userId: _userId,
+		clusterId: _clusterId,
+		expiration: _expiration,
+		headers = {},
+		...properties
+	} = message.properties
+	const { CC: _cc, BCC: _bcc, ...retriedHeaders } = headers
 	return {
 		...properties,
-		headers: { ...headers, [RETRY_ATTEMPTS_HEADER]: attempt }
+		headers: { ...retriedHeaders, [RETRY_ATTEMPTS_HEADER]: attempt }
 	}
 }
 
