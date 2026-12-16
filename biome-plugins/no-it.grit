@@ -2,14 +2,9 @@
 language js
 
 or {
-	`it($arguments)`,
-	`it.$modifier($arguments)`,
-	`it<$types>($arguments)`,
-	`it.$modifier<$types>($arguments)`,
-	`it.$first.$second($arguments)`,
-	`it.$first.$second<$types>($arguments)`,
-	`it.$first.$second.$third($arguments)`,
-	`it.$first.$second.$third<$types>($arguments)`,
+	// `it` and any chain of modifiers, such as it.concurrent.only.failing.each.
+	`$callee($arguments)` where { $callee <: r"^it(?:\.[A-Za-z]+)*$" },
+	`$callee<$types>($arguments)` where { $callee <: r"^it(?:\.[A-Za-z]+)*$" },
 	// Tagged template table, such as it.each`…`: the tag is not reachable by a code snippet.
 	JsTemplateExpression() as $template where { $template <: r"it\.[\s\S]*" }
 } as $call where {
