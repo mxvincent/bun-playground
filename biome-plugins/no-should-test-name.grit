@@ -2,22 +2,9 @@
 language js
 
 or { `$function($name, $...)`, `$function<$types>($name, $...)` } as $call where {
-	$function <: or {
-		`test`,
-		`describe`,
-		`test.$_`,
-		`describe.$_`,
-		`test.$_.$_`,
-		`describe.$_.$_`,
-		`test.$_($_)`,
-		`describe.$_($_)`,
-		`test.$_<$_>($_)`,
-		`describe.$_<$_>($_)`,
-		`test.$_.$_($_)`,
-		`describe.$_.$_($_)`,
-		`test.$_.$_<$_>($_)`,
-		`describe.$_.$_<$_>($_)`
-	},
+	// Any callee that starts with `test` or `describe`: modifiers, type arguments, chained calls and
+	// tagged template tables included.
+	$function <: r"^(?:test|describe)\b[\s\S]*",
 	$name <: r"^['\"`][Ss]hould\b[\s\S]*",
 	register_diagnostic(
 		span = $name,
