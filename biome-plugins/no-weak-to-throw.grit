@@ -1,0 +1,18 @@
+// testing.md: a test of a thrown error checks its class, its message and its fields in one assertion,
+// with `toThrow(expect.objectContaining({ constructor, message, … }))`.
+// It reports `toThrow` and `rejects.toThrow` called with no argument, a string, a template literal or a bare class.
+language js
+
+or {
+	`$subject.toThrow()`,
+	`$subject.toThrow($argument)` where {
+		$argument <: or { r"^['\"`][\s\S]*", r"^[A-Za-z_$][A-Za-z0-9_$]*$" }
+	}
+} as $call where {
+	not $subject <: `$_.not`,
+	register_diagnostic(
+		span = $call,
+		message = "Check the class, the message and the fields of the error in one `toThrow(expect.objectContaining({ constructor, message, … }))`. See docs/conventions/testing.md#thrown-errors.",
+		severity = "error"
+	)
+}

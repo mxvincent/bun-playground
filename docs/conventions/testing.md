@@ -92,6 +92,10 @@ await expect(pager.getPage(parameters)).rejects.toThrow(
 - ❌ `toThrow('…')` alone does not check the class, `toThrow(SomeError)` alone does not check the
   message, and two `expect(call).toThrow(…)` run the code twice.
 
+  The Biome plugin `biome-plugins/no-weak-to-throw.grit` reports `toThrow` and `rejects.toThrow`
+  called with no argument, a string, a template literal or a bare class. `not.toThrow()` stays
+  allowed.
+
 ## Data
 
 - Test data MUST come from a factory, not from hand-written literals repeated across tests. Domain

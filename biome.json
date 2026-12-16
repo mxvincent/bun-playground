@@ -298,7 +298,11 @@
 		},
 		{
 			"includes": ["**/*.test.ts", "**/test-helpers/**"],
-			"plugins": ["./biome-plugins/no-it.grit", "./biome-plugins/no-should-test-name.grit"]
+			"plugins": [
+				"./biome-plugins/no-it.grit",
+				"./biome-plugins/no-should-test-name.grit",
+				"./biome-plugins/no-weak-to-throw.grit"
+			]
 		}
 	],
 	"plugins": [
