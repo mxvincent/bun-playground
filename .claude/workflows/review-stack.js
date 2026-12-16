@@ -144,7 +144,7 @@ const stack = await agent(
 Set isStack when there are several pull requests or the branch is in a gh stack. Set problem when a pull request is not open, \
 when the working tree is not clean (\`git status --porcelain\`), or when a base is neither \`main\`, nor the branch of \
 the pull request below it, nor the head branch of an open pull request.`,
-	{ phase: 'Discover', schema: STACK, effort: 'low' },
+	{ phase: 'Discover', schema: STACK, effort: 'low', model: 'haiku' },
 )
 if (!stack || stack.problem || !stack.prs.length) {
 	return { handBack: stack?.problem || 'No pull request found' }
