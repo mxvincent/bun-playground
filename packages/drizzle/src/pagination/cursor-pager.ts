@@ -11,7 +11,7 @@ import { and, or, type SQL, sql } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { DrizzleInvalidCursorError } from '../errors/invalid-cursor'
-import { transformFilters } from '../query-params/column-mapping'
+import { transformFilters } from '../query-param/filter'
 
 type CursorValues = Record<string, string | null>
 
