@@ -1,8 +1,23 @@
 // testing.md: a test name describes the behaviour in the present tense, without `should`.
 language js
 
-`$function($name, $...)` as $call where {
-	$function <: or { `test`, `describe`, `test.$_`, `describe.$_`, `test.$_($_)`, `describe.$_($_)` },
+or { `$function($name, $...)`, `$function<$types>($name, $...)` } as $call where {
+	$function <: or {
+		`test`,
+		`describe`,
+		`test.$_`,
+		`describe.$_`,
+		`test.$_.$_`,
+		`describe.$_.$_`,
+		`test.$_($_)`,
+		`describe.$_($_)`,
+		`test.$_<$_>($_)`,
+		`describe.$_<$_>($_)`,
+		`test.$_.$_($_)`,
+		`describe.$_.$_($_)`,
+		`test.$_.$_<$_>($_)`,
+		`describe.$_.$_<$_>($_)`
+	},
 	$name <: r"^['\"`][Ss]hould\b[\s\S]*",
 	register_diagnostic(
 		span = $name,
