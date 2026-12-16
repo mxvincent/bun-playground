@@ -74,15 +74,17 @@ author of the pull request drives them and merges.
    and one on Fable that reads the passes in the reverse order. A reviewer MUST run on another model
    than the author of the code, which runs on Opus. They work in parallel and
    independently: neither sees the findings of the other. A reviewer does not raise again a problem
-   that already has a review thread. From the second round, the reviewers also check the replies to
-   the open threads: they resolve a thread when its fix resolves the finding or the reason to
-   decline holds, and leave it open with a reply that says why otherwise.
+   that already has a review thread. From the second round, one agent per open thread runs at the
+   same time as the reviewers. It reads the reply of the author and the code, and says whether the
+   thread is settled: its fix resolves the finding, or the reason to decline holds. Otherwise it
+   states the point that is still wrong.
 2. **Verification.** One verifier reads the findings of both reviewers. It keeps a finding raised
    twice once, then checks each finding against the code. It keeps a finding only when it can name
    the input or state that triggers it and check that the stated result is the actual one. The
    verifier MUST NOT add a finding of its own.
-3. **Publication.** The verifier posts the kept findings on GitHub as one review per pull request,
-   one inline comment per finding, in the [format below](#comments). GitHub does not let the author of a
+3. **Publication.** The verifier resolves each open thread on which no agent raised a point. On the
+   other threads, it replies with the point. It posts the other kept findings on GitHub as one
+   review per pull request, one inline comment per finding, in the [format below](#comments). GitHub does not let the author of a
    pull request approve it or request changes on it, so the review is posted as a comment
    (`event: COMMENT`); the `blocker:` prefix carries the severity.
 4. **Answer.** The author answers every comment. A blocker MUST be fixed. A suggestion is fixed or
@@ -119,5 +121,5 @@ check resists a fix, or when a third round still raises a blocker.
     fixed.
   - `suggestion:` an improvement or a SHOULD rule. The author decides.
   - `question:` the reviewer needs an answer before judging.
-- The author answers every comment, with a fix or a reason. The reviewers of the next round resolve
-  the thread once satisfied; when no round follows, the author resolves it (see [Rounds](#rounds)).
+- The author answers every comment, with a fix or a reason. In the next round, the verifier resolves
+  the thread unless an agent raised a point on it; when no round follows, the author resolves it (see [Rounds](#rounds)).

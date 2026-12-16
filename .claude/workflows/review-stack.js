@@ -6,8 +6,8 @@ export const meta = {
 		'A pull request or a stack is ready for review. Args: { prs?: number[] (bottom to top, defaults to the checked out stack or pull request)}',
 	phases: [
 		{ title: 'Discover', detail: 'pull requests, branches and bases, bottom to top' },
-		{ title: 'Review', detail: 'two independent reviewers per pull request, and a check of the open threads' },
-		{ title: 'Verify', detail: 'one verifier per pull request removes the duplicates, checks each finding and publishes the review' },
+		{ title: 'Review', detail: 'two independent reviewers per pull request, and one agent per open thread from the second round' },
+		{ title: 'Verify', detail: 'one verifier per pull request removes the duplicates, checks each finding, publishes the review and resolves the settled threads' },
 		{ title: 'Fix', detail: 'one agent per pull request, each in its own worktree' },
 		{ title: 'Apply', detail: 'fix commits applied bottom to top, then pushed' },
 	],
@@ -72,6 +72,10 @@ const VERDICTS = {
 						type: ['integer', 'null'],
 						description: 'Index of the finding this one repeats, which carries the verdict; null otherwise',
 					},
+					thread: {
+						type: ['string', 'null'],
+						description: 'Id of the open thread whose problem this finding raises again; null otherwise',
+					},
 					confirmed: { type: 'boolean' },
 					reason: { type: 'string', description: 'The input or state you checked, and what the code actually does' },
 				},
@@ -80,8 +84,9 @@ const VERDICTS = {
 		},
 		reviewUrl: { type: ['string', 'null'], description: 'URL of the posted review; null when no finding was kept' },
 		comments: { type: 'integer', description: 'Inline comments posted' },
+		resolvedThreads: { type: 'array', items: { type: 'string' }, description: 'Ids of the threads you resolved' },
 	},
-	required: ['verdicts', 'reviewUrl', 'comments'],
+	required: ['verdicts', 'reviewUrl', 'comments', 'resolvedThreads'],
 }
 const FIXED = {
 	type: 'object',
@@ -119,13 +124,32 @@ const APPLIED = {
 	},
 	required: ['pushed', 'fixCommits', 'problem'],
 }
-const THREADS = {
+const OPEN_THREADS = {
 	type: 'object',
 	properties: {
-		openThreads: { type: 'integer', description: 'Review threads still unresolved after this check' },
-		openBlockers: { type: 'integer', description: 'Unresolved threads whose first comment starts with blocker:' },
+		threads: {
+			type: 'array',
+			items: {
+				type: 'object',
+				properties: {
+					id: { type: 'string', description: 'GraphQL node id of the review thread' },
+					path: { type: 'string' },
+					line: { type: ['integer', 'null'] },
+					blocker: { type: 'boolean', description: 'Its first comment starts with blocker:' },
+				},
+				required: ['id', 'path', 'line', 'blocker'],
+			},
+		},
 	},
-	required: ['openThreads', 'openBlockers'],
+	required: ['threads'],
+}
+const THREAD_CHECK = {
+	type: 'object',
+	properties: {
+		settled: { type: 'boolean', description: 'The fix resolves the finding, or the reason to decline holds' },
+		point: { type: 'string', description: 'When not settled: what is still wrong, in English, ready to post as a reply' },
+	},
+	required: ['settled', 'point'],
 }
 
 const describe = (pr) => `pull request #${pr.number} (branch \`${pr.branch}\`, base \`${pr.base}\`)`
@@ -185,38 +209,64 @@ problem that already has a review thread on the pull request (GraphQL \`reviewTh
 	return found
 }
 
-// From the second round, the open threads are checked against the replies of the author, in parallel with the reviews.
-function checkThreads(pr) {
-	return agent(
-		`You check the review threads of ${describe(pr)}. For each unresolved review thread (GraphQL \`reviewThreads\`), read the \
-reply of the author and the code at the head of the branch. Resolve the thread (\`resolveReviewThread\`) when the fix resolves \
-the finding or the reason to decline holds; otherwise leave it open, with a reply in English that says why. Do not change files \
-and do not raise new findings. Count the threads left open, and among them the ones whose first comment starts with \`blocker:\`.`,
-		{ phase: 'Review', label: `threads:#${pr.number}`, schema: THREADS, effort: 'low' },
+// From the second round, one agent per open thread checks the reply of the author, in parallel with the reviews. It reads
+// only: the verifier resolves the thread, unless an agent raised a point on it (docs/conventions/code-review.md#rounds).
+// A workflow script cannot call GitHub: a Haiku agent lists the threads first. Returns null when the list failed.
+async function checkThreads(pr) {
+	const list = await agent(
+		`List the unresolved review threads of ${describe(pr)}: GraphQL \`reviewThreads(first: 100)\` with \`id isResolved path \
+line comments(first: 1) { nodes { body } }\`. Return the unresolved ones only, with blocker set when their first comment starts \
+with \`blocker:\`. Do not change anything.`,
+		{ phase: 'Review', label: `threads:#${pr.number}`, schema: OPEN_THREADS, effort: 'low', model: 'haiku' },
 	)
+	if (!list) return null
+	const checks = await parallel(
+		list.threads.map((thread) => () =>
+			agent(
+				`You check one review thread of ${describe(pr)}: the thread \`${thread.id}\` on \`${thread.path}\`${
+					thread.line ? ` line ${thread.line}` : ''
+				}. Read all its comments (GraphQL \`node(id: "${thread.id}")\` as a \`PullRequestReviewThread\`), the reply of the \
+author, and the code at the head of the branch. The thread is settled when the fix resolves the finding or the reason to decline \
+holds. When it is not, write the point that is still wrong. Do not raise new findings. ${READ_ONLY}`,
+				{ phase: 'Review', label: `thread:#${pr.number}:${thread.path}:${thread.line ?? ''}`, schema: THREAD_CHECK },
+			),
+		),
+	)
+	// A thread agent that does not return leaves its thread unsettled
+	return list.threads.map((thread, i) => ({
+		...thread,
+		settled: Boolean(checks[i]?.settled),
+		point: checks[i] ? checks[i].point : 'The check of this thread did not return.',
+	}))
 }
 
-// One verifier per pull request removes the duplicates of the two reviews, checks each finding, and publishes the kept ones.
-// A group of duplicates becomes one finding, raised by every reviewer of the group. A finding without a confirmed verdict is
-// dropped.
-async function verify(pr, findings, round) {
+// One verifier per pull request removes the duplicates of the two reviews, checks each finding, publishes the kept ones, and
+// resolves each open thread on which no agent raised a point. A group of duplicates becomes one finding, raised by every
+// reviewer of the group. A finding without a confirmed verdict is dropped.
+async function verify(pr, findings, threads, round) {
 	const result = await agent(
-		`You verify the findings of two independent reviews of ${describe(pr)}, then publish the ones you keep.\n
+		`You verify the findings of two independent reviews of ${describe(pr)}, publish the ones you keep, and settle the open \
+review threads.\n
 1. When several findings describe the same problem, choose one of them, the clearer with the higher severity, and set duplicateOf \
-on the others to its index.
-2. Check each other finding against the code. Confirm a finding only when you can name the input or state that triggers it and \
-check from the code that the stated result is the actual one. When unsure, do not confirm. Do not report other problems.
-3. When you confirm at least one finding, post one review on the pull request with exactly the confirmed findings that are not \
-duplicates: one inline comment each, at their file and line, with their body as given, on the head commit (\`gh pr view \
-${pr.number} --json headRefOid\`). Use \`gh api repos/{owner}/{repo}/pulls/${pr.number}/reviews\` with \`event: COMMENT\`: \
-GitHub does not let the author request changes on their own pull request. The review body says "Review round ${round}" and \
-counts the findings per severity. When you confirm none, post nothing.\n
+on the others to its index. When a finding raises again the problem of an open thread, set thread to the id of that thread.
+2. Check each finding that is not a duplicate against the code. Confirm a finding only when you can name the input or state that \
+triggers it and check from the code that the stated result is the actual one. When unsure, do not confirm. Do not report other \
+problems.
+3. When you confirm at least one finding without a thread, post one review on the pull request with exactly those findings: one \
+inline comment each, at their file and line, with their body as given, on the head commit (\`gh pr view ${pr.number} --json \
+headRefOid\`). Use \`gh api repos/{owner}/{repo}/pulls/${pr.number}/reviews\` with \`event: COMMENT\`: GitHub does not let the \
+author request changes on their own pull request. The review body says "Review round ${round}" and counts the findings per \
+severity. When you confirm none, post no review.
+4. For each open thread: when its check is settled and no finding you confirmed has its id, resolve it \
+(\`resolveReviewThread\`). Otherwise leave it open and reply in it (\`addPullRequestReviewThreadReply\`) with the point of its \
+check, or the body of the confirmed finding that has its id.\n
 Do not change the working tree and do not check out a branch: read files with \`git show origin/<branch>:<path>\` after \
-\`git fetch origin\`. Return one verdict per finding, with its index, and the review you posted.\n\n${JSON.stringify(
+\`git fetch origin\`. Return one verdict per finding, with its index, the review you posted and the threads you resolved.\n
+Findings:\n${JSON.stringify(
 			findings.map((f, index) => ({ index, ...f })),
 			null,
 			2,
-		)}`,
+		)}\n\nOpen threads, with the check of each:\n${JSON.stringify(threads, null, 2)}`,
 		{ phase: 'Verify', label: `verify:#${pr.number}`, schema: VERDICTS },
 	)
 	const verdicts = new Map((result?.verdicts || []).map((v) => [v.index, v]))
@@ -235,15 +285,26 @@ Do not change the working tree and do not check out a branch: read files with \`
 	})
 	// One finding per group of duplicates, raised by every reviewer of the group
 	const groups = findings
-		.map((finding, index) => ({ ...finding, foundBy: foundBy.get(index) || finding.foundBy, kept: confirmed(index) }))
+		.map((finding, index) => ({
+			...finding,
+			foundBy: foundBy.get(index) || finding.foundBy,
+			kept: confirmed(index),
+			thread: verdicts.get(index)?.thread || null,
+		}))
 		.filter((_, index) => primary(index) === index)
 	reviewed.push(...groups)
-	const kept = groups.filter((f) => f.kept).map(({ kept: _, ...finding }) => finding)
+	// A confirmed finding on an open thread is a reply in that thread, not a new comment
+	const kept = groups.filter((f) => f.kept && !f.thread).map(({ kept: _k, thread: _t, ...finding }) => finding)
+	const points = groups.filter((f) => f.kept && f.thread)
+	const resolved = new Set(result?.resolvedThreads || [])
+	const open = threads.filter((t) => !resolved.has(t.id))
+	const openBlockers = open.filter((t) => t.blocker || points.some((f) => f.thread === t.id && f.severity === 'blocker')).length
 	if (!result) log(`#${pr.number}: the verifier did not return; every finding dropped`)
 	// No verdict is not a clean review: the round hands back to the author
 	const published = Boolean(result) && (!kept.length || (Boolean(result.reviewUrl) && result.comments === kept.length))
 	log(`#${pr.number}: ${kept.length} of ${findings.length} findings kept, ${findings.filter((_, i) => primary(i) !== i).length} duplicates`)
-	return { findings: kept, published }
+	log(`#${pr.number}: ${threads.length - open.length} of ${threads.length} open threads resolved`)
+	return { findings: kept, published, openThreads: open.length, openBlockers }
 }
 
 function fix(pr, round) {
@@ -313,13 +374,17 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 	const results = await pipeline(
 		prs,
 		async (pr) => {
-			const [findings, threads] = await parallel([
-				() => review(pr),
-				() => (round === 1 ? { openThreads: 0, openBlockers: 0 } : checkThreads(pr)),
-			])
-			return { findings: findings || [], threads: threads || { openThreads: 1, openBlockers: 1 } }
+			const [findings, threads] = await parallel([() => review(pr), () => (round === 1 ? [] : checkThreads(pr))])
+			return { findings: findings || [], threads }
 		},
-		async (r, pr) => (r.findings.length ? { ...r, ...(await verify(pr, r.findings, round)) } : { ...r, published: true }),
+		async (r, pr) => {
+			// Without the list of threads, count one open blocker thread, so that the round does not end clean
+			const unknown = r.threads ? { openThreads: 0, openBlockers: 0 } : { openThreads: 1, openBlockers: 1 }
+			const threads = r.threads || []
+			if (!r.findings.length && !threads.length) return { findings: [], published: true, ...unknown }
+			const v = await verify(pr, r.findings, threads, round)
+			return { ...v, openThreads: v.openThreads + unknown.openThreads, openBlockers: v.openBlockers + unknown.openBlockers }
+		},
 	)
 
 	prs.forEach((pr, i) => {
@@ -329,10 +394,10 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 
 	// A round that raised a blocker, or left a blocker thread open, calls another round.
 	const blockers = results.reduce(
-		(n, r) => n + r.findings.filter((f) => f.severity === 'blocker').length + r.threads.openBlockers,
+		(n, r) => n + r.findings.filter((f) => f.severity === 'blocker').length + r.openBlockers,
 		0,
 	)
-	const open = results.reduce((n, r) => n + r.findings.length + r.threads.openThreads, 0)
+	const open = results.reduce((n, r) => n + r.findings.length + r.openThreads, 0)
 	log(`Round ${round}: ${blockers} blockers, ${open} threads to answer`)
 	if (blockers && round === MAX_ROUNDS) {
 		handBack.push(`A blocker remains after round ${MAX_ROUNDS}`)
@@ -345,7 +410,7 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 
 	const answered = await parallel(
 		prs.map((pr, i) => () =>
-			results[i].findings.length || results[i].threads.openThreads
+			results[i].findings.length || results[i].openThreads
 				? fix(pr, round).then((f) => f || { commit: null, replies: [], failed: true })
 				: { commit: null, replies: [] },
 		),
