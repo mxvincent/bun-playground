@@ -1,0 +1,15 @@
+// testing.md: tests use `test` from bun:test, never its alias `it`.
+language js
+
+or {
+	`it($arguments)`,
+	`it.$modifier($arguments)`,
+	`it<$types>($arguments)`,
+	`it.$modifier<$types>($arguments)`
+} as $call where {
+	register_diagnostic(
+		span = $call,
+		message = "Use `test` from bun:test, not `it`. See docs/conventions/testing.md#structure.",
+		severity = "error"
+	)
+}

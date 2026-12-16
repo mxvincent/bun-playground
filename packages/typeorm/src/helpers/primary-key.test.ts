@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'bun:test'
+import { beforeEach, describe, expect, test } from 'bun:test'
 import { Author } from '#test-helpers/entities'
 import { TypeormInvalidPrimaryKeyError } from '../errors/invalid-primary-key'
 import { TypeormPrimaryKeyNotConfiguredError } from '../errors/primary-key-not-configured'
@@ -9,11 +9,11 @@ beforeEach(() => {
 })
 
 describe('set sortable paths', () => {
-	it('should set map entry', () => {
+	test('should set map entry', () => {
 		setPrimaryKeyColumns(Author, ['id'])
 		expect(primaryKeys.get(Author)).toEqual(['id'])
 	})
-	it('should throw an error without column', () => {
+	test('should throw an error without column', () => {
 		expect(() => setPrimaryKeyColumns(Author, [])).toThrow(
 			expect.objectContaining({
 				constructor: TypeormInvalidPrimaryKeyError,
@@ -25,11 +25,11 @@ describe('set sortable paths', () => {
 })
 
 describe('get primary key', () => {
-	it('should return primary key', () => {
+	test('should return primary key', () => {
 		primaryKeys.set(Author, ['id'])
 		expect(getPrimaryKeyColumns(Author)).toEqual(['id'])
 	})
-	it('should throw an error if key is not configured', () => {
+	test('should throw an error if key is not configured', () => {
 		expect(() => getPrimaryKeyColumns(Author)).toThrow(
 			expect.objectContaining({
 				constructor: TypeormPrimaryKeyNotConfiguredError,

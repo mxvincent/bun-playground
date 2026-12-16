@@ -31,7 +31,9 @@ bun test packages/core/src/auth/jwt.test.ts # one file
 
 ## Structure
 
-- Use `describe` and `test` from `bun:test`. `it` MUST NOT be used.
+- Use `describe` and `test` from `bun:test`. `it` MUST NOT be used: the Biome plugin
+  `biome-plugins/no-it.grit` reports `it(…)`, `it.each(…)`, `it.skip(…)` and every other `it.*` call
+  in tests and test helpers.
 - The outer `describe` names the subject under test. For a method, name it `Subject.method()`:
   ```ts
   describe('DrizzleCursorPager.getPage()', () => { /* … */ })

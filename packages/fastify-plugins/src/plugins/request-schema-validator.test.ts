@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from 'bun:test'
+import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Type } from '@package/json-schema'
 import Fastify from 'fastify'
 import { fastifyRequestSchemaValidator } from './request-schema-validator'
@@ -17,16 +17,16 @@ afterAll(async () => {
 	await app.close()
 })
 
-it('coerces the query string to the schema types', async () => {
+test('coerces the query string to the schema types', async () => {
 	expect((await app.inject({ url: '/query?count=2' })).json<unknown>()).toStrictEqual({ count: 2 })
 })
 
-it('does not coerce the body', async () => {
+test('does not coerce the body', async () => {
 	const response = await app.inject({ method: 'POST', url: '/body', payload: { count: '2' } })
 	expect(response.statusCode).toBe(400)
 })
 
-it('accepts a body of the schema types', async () => {
+test('accepts a body of the schema types', async () => {
 	const response = await app.inject({ method: 'POST', url: '/body', payload: { count: 2 } })
 	expect(response.json<unknown>()).toStrictEqual({ count: 2 })
 })

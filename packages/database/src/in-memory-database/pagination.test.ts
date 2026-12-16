@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'bun:test'
+import { beforeAll, describe, expect, test } from 'bun:test'
 import { invariant } from '@package/core'
 import { Pagination, type PaginationCursorTransformer, Sort } from '@package/query-params'
 import { type Author, createAuthors, createDateContainers, type DateContainer, slice } from '../helpers/test-helpers'
@@ -71,7 +71,7 @@ describe('Pager.getPage()', () => {
 			// Pages of PAGE_SIZE items: the cursor of a page is the last item of the previous one
 			const pages = Array.from({ length: Math.ceil(DATASET_SIZE / PAGE_SIZE) }, (_, index) => index + 1)
 
-			it.each(pages)('page %p', async (page) => {
+			test.each(pages)('page %p', async (page) => {
 				const skip = PAGE_SIZE * (page - 1)
 				const cursor = skip > 0 ? cursorTransformer.encode(invariant(resources[skip - 1])) : undefined
 
@@ -98,7 +98,7 @@ describe('should allow pagination when sort is done with a field that contain nu
 	])('[SORT] $description', ({ sorts }) => {
 		const dataset = sortArrayWith(resources, sorts)
 
-		it('take first page', async () => {
+		test('take first page', async () => {
 			const pager = new ArrayPager(resources, { filters: [], sorts })
 			const expected = slice(dataset, {
 				take: PAGE_SIZE,
@@ -114,7 +114,7 @@ describe('should allow pagination when sort is done with a field that contain nu
 			})
 		})
 
-		it('take second page (cursor crosses null values)', async () => {
+		test('take second page (cursor crosses null values)', async () => {
 			const pager = new ArrayPager(resources, { filters: [], sorts })
 			const { cursorTransformer } = pager
 			const expected = slice(dataset, {
@@ -134,7 +134,7 @@ describe('should allow pagination when sort is done with a field that contain nu
 			})
 		})
 
-		it('take last page', async () => {
+		test('take last page', async () => {
 			const pager = new ArrayPager(resources, { filters: [], sorts })
 			const { cursorTransformer } = pager
 			const skipCount = DATASET_SIZE - PAGE_SIZE
@@ -162,7 +162,7 @@ describe('page after the last item', () => {
 	const pager = new ArrayPager(resources, { filters: [], sorts: [Sort.asc('id')] })
 	const cursor = pager.cursorTransformer.encode(invariant(resources.at(-1)))
 
-	it('returns no edge and the total count', async () => {
+	test('returns no edge and the total count', async () => {
 		expect(await pager.getPage(Pagination.take(PAGE_SIZE, cursor))).toStrictEqual({
 			edges: [],
 			hasNextPage: false,
@@ -170,7 +170,7 @@ describe('page after the last item', () => {
 		})
 	})
 
-	it('returns a null total count when the count is not requested', async () => {
+	test('returns a null total count when the count is not requested', async () => {
 		const pagination = Pagination.take(PAGE_SIZE, cursor)
 		pagination.isCountRequested = false
 		expect((await pager.getPage(pagination)).totalCount).toBeNull()

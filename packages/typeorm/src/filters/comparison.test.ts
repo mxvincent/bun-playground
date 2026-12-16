@@ -1,4 +1,4 @@
-import { describe, expect, it, spyOn } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 import { ComparisonFilter } from '@package/query-params'
 import { TypeormUnsupportedFilterError } from '../errors/unsupported-filter'
 import { generateComparisonString } from './comparison'
@@ -7,7 +7,7 @@ import { QueryUtils } from './generate-parameter-name'
 spyOn(QueryUtils, 'generateParameterName').mockImplementation(() => 'parameter')
 
 describe('get comparison string', () => {
-	it.each<{
+	test.each<{
 		filter: ComparisonFilter
 		output: string
 	}>([
@@ -65,7 +65,7 @@ describe('get comparison string', () => {
 		expect(generateComparisonString(filter, 'parameter')).toBe(output)
 	})
 
-	it('rejects an operator without SQL translation', () => {
+	test('rejects an operator without SQL translation', () => {
 		const filter = Object.assign(ComparisonFilter.equal('key', 'value'), { operator: 'unsupported' })
 		expect(() => generateComparisonString(filter as ComparisonFilter, 'parameter')).toThrow(
 			expect.objectContaining({

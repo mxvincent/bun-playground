@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import amqplib from 'amqplib'
 import { config } from '#test-helpers/config'
 import { fakeQueues, managementApiServer } from '#test-helpers/management-api'
@@ -27,7 +27,7 @@ afterAll(() => {
 
 // describe('RabbiMQClient.configureQueue()', () => {
 // 	describe('ensure required queues are configured', () => {
-// 		it('should only assert main queue', async () => {
+// 		test('should only assert main queue', async () => {
 // 			const queueConfig = new AmqpQueueConfig({ name: 'test-queue' })
 //
 // 			await management.configureQueue(queueConfig, { channel })
@@ -36,7 +36,7 @@ afterAll(() => {
 // 			expect(channel.assertQueue).toHaveBeenCalledWith('test-queue', { arguments: { 'x-queue-type': 'quorum' } })
 // 		})
 //
-// 		it('should not create retry queues when feature is not enabled', async () => {
+// 		test('should not create retry queues when feature is not enabled', async () => {
 // 			const queueConfig = new AmqpQueueConfig({ name: 'test-queue', retryAttempts: 2 })
 //
 // 			await management.configureQueue(queueConfig, { channel })
@@ -46,7 +46,7 @@ afterAll(() => {
 // 		})
 // 	})
 //
-// 	it('should not add retry exchange binding when retry feature is not enabled', async () => {
+// 	test('should not add retry exchange binding when retry feature is not enabled', async () => {
 // 		const queueConfig = new AmqpQueueConfig({ name: 'test-queue', retryAttempts: 2 })
 //
 // 		await management.configureQueue(queueConfig, { channel })
@@ -67,7 +67,7 @@ afterAll(() => {
 // 	const management = new RabbitMQManagement(client)
 //
 // 	describe('ensure queues are configured', () => {
-// 		it('should only assert main queue', async () => {
+// 		test('should only assert main queue', async () => {
 // 			const queueConfig = new AmqpQueueConfig({ name: 'test-queue', retryAttempts: 0 })
 //
 // 			await management.configureQueue(queueConfig, { channel })
@@ -76,7 +76,7 @@ afterAll(() => {
 // 			expect(channel.assertQueue).toHaveBeenCalledWith('test-queue', { arguments: { 'x-queue-type': 'quorum' } })
 // 		})
 //
-// 		it('should assert main queue and retry queues with default retry attempts setting', async () => {
+// 		test('should assert main queue and retry queues with default retry attempts setting', async () => {
 // 			const queueConfig = new AmqpQueueConfig({ name: 'test-queue' })
 // 			const retryFailureQueueConfig = getRetryFailureQueueConfig(queueConfig)
 //
@@ -91,7 +91,7 @@ afterAll(() => {
 // 			}
 // 		})
 //
-// 		it('should assert main queue and retry queues with custom retry attempts setting', async () => {
+// 		test('should assert main queue and retry queues with custom retry attempts setting', async () => {
 // 			const queueConfig = new AmqpQueueConfig({ name: 'test-queue', retryAttempts: 2 })
 // 			const retryFailureQueueConfig = getRetryFailureQueueConfig(queueConfig)
 // 			const retry1QueueConfig = getRetryAttemptQueueConfig(queueConfig, 1)
@@ -108,7 +108,7 @@ afterAll(() => {
 // 	})
 //
 // 	describe('configure retry exchange binding', () => {
-// 		it('should not add binding when retry is disabled', async () => {
+// 		test('should not add binding when retry is disabled', async () => {
 // 			const queueConfig = new AmqpQueueConfig({ name: 'test-queue', retryAttempts: 0 })
 //
 // 			await management.configureQueue(queueConfig, { channel })
@@ -116,7 +116,7 @@ afterAll(() => {
 // 			expect(diffQueueBindingsMock).toHaveBeenCalledTimes(1)
 // 			expect(queueConfig.bindings).toHaveLength(0)
 // 		})
-// 		it('should add bindings when retry is enabled', async () => {
+// 		test('should add bindings when retry is enabled', async () => {
 // 			const queueConfig = new AmqpQueueConfig({ name: 'test-queue', retryAttempts: 1 })
 //
 // 			await management.configureQueue(queueConfig, { channel })
@@ -128,7 +128,7 @@ afterAll(() => {
 // 				}
 // 			])
 // 		})
-// 		it('should prevent retry binding to be added twice', async () => {
+// 		test('should prevent retry binding to be added twice', async () => {
 // 			const queueConfig = new AmqpQueueConfig({ name: 'test-queue', retryAttempts: 1 })
 //
 // 			await management.configureQueue(queueConfig, { channel })
@@ -146,7 +146,7 @@ afterAll(() => {
 // })
 
 describe('listQueues', () => {
-	it('should list the queues of the configured vhost', async () => {
+	test('should list the queues of the configured vhost', async () => {
 		const queues = await management.listQueues()
 
 		expect(queues).toEqual(Object.values(fakeQueues))
@@ -154,7 +154,7 @@ describe('listQueues', () => {
 })
 
 describe('diffQueueBindings', () => {
-	it('should make diff between queue bindings and given configuration', async () => {
+	test('should make diff between queue bindings and given configuration', async () => {
 		const diff = await management.diffQueueBindings({
 			name: 'test-queue',
 			bindings: [

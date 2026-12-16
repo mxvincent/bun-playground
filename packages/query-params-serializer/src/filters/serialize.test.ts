@@ -1,9 +1,9 @@
-import { expect, it } from 'bun:test'
+import { expect, test } from 'bun:test'
 import { ComparisonFilter, LogicalFilter } from '@package/query-params'
 import { serializeFilters } from './serialize'
 import { encodeFilterValue as v } from './value-encoding'
 
-it.each([
+test.each([
 	[ComparisonFilter.null('a'), 'null(a)'],
 	[ComparisonFilter.equal('a', 'va,l'), `equal(a,${v('va,l')})`],
 	[ComparisonFilter.in('a', ['val', 'va,l']), `in(a,${v('val')},${v('va,l')})`],

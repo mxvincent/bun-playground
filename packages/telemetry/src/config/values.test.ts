@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'bun:test'
+import { afterEach, expect, test } from 'bun:test'
 import { AssertionError } from 'node:assert'
 import { TelemetryConfigKey } from './enums'
 import { getConfigValue } from './values'
@@ -17,18 +17,18 @@ afterEach(() => {
 	}
 })
 
-it('reads the value from the environment', () => {
+test('reads the value from the environment', () => {
 	process.env[TelemetryConfigKey.SERVICE_NAME] = 'account'
 	expect(getConfigValue(TelemetryConfigKey.SERVICE_NAME)).toBe('account')
 })
 
-it('falls back to the default value', () => {
+test('falls back to the default value', () => {
 	// The container detector defaults to "false" whatever NODE_ENV is
 	delete process.env[TelemetryConfigKey.DETECTOR_CONTAINER]
 	expect(getConfigValue(TelemetryConfigKey.DETECTOR_CONTAINER)).toBe('false')
 })
 
-it('throws when a value without default is missing', () => {
+test('throws when a value without default is missing', () => {
 	delete process.env[TelemetryConfigKey.SERVICE_NAME]
 	expect(() => getConfigValue(TelemetryConfigKey.SERVICE_NAME)).toThrow(
 		expect.objectContaining({

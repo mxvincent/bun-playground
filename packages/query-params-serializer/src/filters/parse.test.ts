@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import { ComparisonFilter, LogicalFilter } from '@package/query-params'
 import { QueryStringParameterValidationError } from '../shared/errors'
 import { parseFilters, parseLogicalFilterParameters } from './parse'
 import { encodeFilterValue as v } from './value-encoding'
 
-it('parseLogicalFilterParameters() splits the top level filters', () => {
+test('parseLogicalFilterParameters() splits the top level filters', () => {
 	expect(parseLogicalFilterParameters('equal(a,a),or(equal(b,b),equal(c,c))')).toStrictEqual([
 		'equal(a,a)',
 		'or(equal(b,b),equal(c,c))'
@@ -12,7 +12,7 @@ it('parseLogicalFilterParameters() splits the top level filters', () => {
 })
 
 describe('parseFilters()', () => {
-	it.each([
+	test.each([
 		[`equal(status,${v('active')})`, ComparisonFilter.equal('status', 'active')],
 		[`in(id,${v('1')},${v('2')})`, ComparisonFilter.in('id', ['1', '2'])],
 		['null(date)', ComparisonFilter.null('date')],
@@ -22,7 +22,7 @@ describe('parseFilters()', () => {
 		expect(parseFilters(queryStringParameter)).toStrictEqual([filter])
 	})
 
-	it('parses nested logical filters', () => {
+	test('parses nested logical filters', () => {
 		expect(parseFilters(`and(equal(a,${v('a')}),or(equal(b,${v('b')}),in(c,${v('c')},${v('c')})))`)).toStrictEqual([
 			LogicalFilter.and([
 				ComparisonFilter.equal('a', 'a'),
@@ -31,14 +31,14 @@ describe('parseFilters()', () => {
 		])
 	})
 
-	it('parses every filter of a repeated query string parameter', () => {
+	test('parses every filter of a repeated query string parameter', () => {
 		expect(parseFilters([`equal(a,${v('a')})`, 'null(b)'])).toStrictEqual([
 			ComparisonFilter.equal('a', 'a'),
 			ComparisonFilter.null('b')
 		])
 	})
 
-	it.each([
+	test.each([
 		['a malformed filter', 'equal', 'Malformed filter', ['equal']],
 		['an unknown operator', 'unknown(a,b)', 'Invalid filter', ['unknown is not a valid filter operator']],
 		['a logical filter without filters', 'or()', 'Can not extract parameters', ['or()']],

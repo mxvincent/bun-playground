@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'bun:test'
+import { beforeAll, describe, expect, test } from 'bun:test'
 import type { KeyOf, ObjectLiteral } from '@package/core'
 import { sortArrayWith } from '@package/database'
 import { ComparisonFilter, type Page, Pagination, Sort } from '@package/query-params'
@@ -84,7 +84,7 @@ describe('Pager.getPage()', () => {
 
 		beforeAll(() => database.manager.insert(Author, rawDataset))
 
-		it.each<{ sorts: Sort<keyof Author>[]; description: string }>([
+		test.each<{ sorts: Sort<keyof Author>[]; description: string }>([
 			{
 				description: 'asc(id)',
 				sorts: [Sort.asc('id')]
@@ -131,7 +131,7 @@ describe('Pager.getPage()', () => {
 			expectPages(pages, sortLikePager(rawDataset, sorts))
 		})
 
-		it.each<{ sorts: Sort<keyof Author>[]; description: string }>([
+		test.each<{ sorts: Sort<keyof Author>[]; description: string }>([
 			{ description: 'asc(gender)', sorts: [Sort.asc('gender')] },
 			{ description: 'desc(gender)', sorts: [Sort.desc('gender')] }
 		])('[SORT] $description: breaks ties by primary key, ascending', async ({ sorts }) => {
@@ -153,7 +153,7 @@ describe('should allow pagination when sort is done with a field that contain nu
 
 	beforeAll(async () => database.manager.insert(DateContainer, rawDataset))
 
-	it.each<{ sorts: Sort<keyof DateContainer>[]; description: string }>([
+	test.each<{ sorts: Sort<keyof DateContainer>[]; description: string }>([
 		{ description: 'asc(a) + asc(b)', sorts: [Sort.asc('a'), Sort.asc('b')] },
 		{ description: 'desc(a) + desc(b)', sorts: [Sort.desc('a'), Sort.desc('b')] },
 		{ description: 'asc(b) + asc(a)', sorts: [Sort.asc('b'), Sort.asc('a')] },
@@ -179,14 +179,14 @@ describe('Performance: allow query without `totalCount` for better performance o
 	})
 
 	describe('Pager.getPage()', () => {
-		it('should include `totalCount` as default behaviour', async () => {
+		test('should include `totalCount` as default behaviour', async () => {
 			const pager = createAuthorPager()
 			const connection = await pager.getPage({ pagination: Pagination.take(5) })
 
 			expect(connection).toMatchObject({ totalCount: collectionSize })
 		})
 
-		it('should not include `totalCount`', async () => {
+		test('should not include `totalCount`', async () => {
 			const pager = createAuthorPager()
 			const pagination = Pagination.take(5)
 			pagination.isCountRequested = false
@@ -211,7 +211,7 @@ describe('a Pager is reusable across calls', () => {
 		await database.manager.insert(Author, dataset)
 	})
 
-	it('should apply only the sorts of the current call', async () => {
+	test('should apply only the sorts of the current call', async () => {
 		const pager = createAuthorPager()
 		const sorts = [Sort.asc('gender'), Sort.desc('createdAt')] satisfies Sort<keyof Author>[]
 
@@ -221,7 +221,7 @@ describe('a Pager is reusable across calls', () => {
 		expectPages(pages, sortLikePager(dataset, sorts))
 	})
 
-	it('should apply only the filters of the current call', async () => {
+	test('should apply only the filters of the current call', async () => {
 		const pager = createAuthorPager()
 		const femaleCount = dataset.filter((author) => author.gender === 'female').length
 
@@ -235,7 +235,7 @@ describe('a Pager is reusable across calls', () => {
 		expect(unfiltered.totalCount).toBe(collectionSize)
 	})
 
-	it('should not modify the query given to the constructor', async () => {
+	test('should not modify the query given to the constructor', async () => {
 		const query = database.manager.createQueryBuilder(Author, 'author')
 		const pager = new Pager(Author, { query })
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from 'bun:test'
+import { afterAll, beforeAll, expect, test } from 'bun:test'
 import Fastify from 'fastify'
 import { fastifyAuth } from './auth'
 
@@ -14,6 +14,6 @@ afterAll(async () => {
 	await app.close()
 })
 
-it('treats a request without authentication as anonymous', async () => {
+test('treats a request without authentication as anonymous', async () => {
 	expect((await app.inject({ url: '/actor' })).json<unknown>()).toStrictEqual({ actor: null })
 })
