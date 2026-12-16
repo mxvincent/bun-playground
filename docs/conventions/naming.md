@@ -102,7 +102,9 @@ use them when the meaning applies.
   `OrganizationPostgresRepository`, `FakeOrganizationRepository`. The bare `OrganizationRepository`
   name is reserved for the domain port.
 - `…Manager`, `…Helper`, `…Util`, `…Data`, `…Info` MUST NOT be used as suffixes. They describe
-  nothing. Name the thing after what it does.
+  nothing. Name the thing after what it does. The Biome plugin
+  `biome-plugins/no-vague-type-suffix.grit` reports a class, interface, type alias or enum whose
+  name ends with one of them. It does not check functions, variables or class expressions.
 
 ## Database objects
 
