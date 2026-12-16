@@ -5,7 +5,7 @@
 # /app/applications/<APP_NAME>, the workspace packages it imports in /app/packages and /app/domains, and the
 # dependencies installed by Bun in /app/node_modules (workspace packages are linked there).
 
-FROM oven/bun:1.3.9-slim AS dependencies
+FROM oven/bun:1.4.5-slim AS dependencies
 
 WORKDIR /app
 
@@ -20,7 +20,7 @@ ARG APP_NAME
 RUN test -n "${APP_NAME}" || (echo 'APP_NAME build argument is required' >&2 && exit 1)
 RUN bun install --frozen-lockfile --production --ignore-scripts --filter="@application/${APP_NAME}"
 
-FROM oven/bun:1.3.9-distroless AS runner
+FROM oven/bun:1.4.5-distroless AS runner
 
 ARG APP_NAME
 
