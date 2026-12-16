@@ -25,7 +25,8 @@ export * from './resource/defaults'
 export * from './resource/entities'
 export * from './resource/factories'
 export * from './resource/types'
+
 export * from './sort/sort'
 export { getDefaultSort, setDefaultSort } from './sort/sort-path'
 
-export { transformers } from './transformers/transformers'
+export * from './transformers/transformers'

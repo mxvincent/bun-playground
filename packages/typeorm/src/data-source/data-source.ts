@@ -5,14 +5,7 @@ import { TypeormDataSourceNotInitializedError } from '../errors/data-source-not-
 import { runMigrations } from '../migrations/migrations'
 import { setPrimaryKeyColumns } from '../primary-key/primary-key'
 import { type CreatePostgresDataSourceOptions, PostgresDataSource } from './postgres-data-source'
-
-export type PostgresConnectionUriOptions = {
-	username: string
-	password: string
-	host?: string
-	port?: number
-	database?: string
-}
+import type { PostgresConnectionUriOptions } from './types'
 
 export const getPostgresConnectionUri = (options: PostgresConnectionUriOptions) => {
 	const credentials = `${encodeURIComponent(options.username)}:${encodeURIComponent(options.password)}`
