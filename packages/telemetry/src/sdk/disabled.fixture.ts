@@ -7,4 +7,5 @@ import { logger } from '../index'
 setInterval(() => undefined, 1000)
 
 logger.info('telemetry is disabled')
+// biome-ignore lint/suspicious/noConsole: sdk.test.ts waits for `ready` on stdout to know the process started
 console.log('ready')

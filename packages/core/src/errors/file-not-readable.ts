@@ -7,8 +7,11 @@ export class FileNotReadableError extends BaseError {
 	code = 'FILE_NOT_READABLE'
 	readonly path: string
 
-	constructor(path: string) {
-		super(`File does not exists or is not readable (path=${path})`)
+	/**
+	 * @param cause - the error of the failed read, which holds the system error code (`ENOENT`, `EISDIR`, …)
+	 */
+	constructor(path: string, cause?: unknown) {
+		super(`File does not exists or is not readable (path=${path})`, { cause })
 		this.path = path
 	}
 

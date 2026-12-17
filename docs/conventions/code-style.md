@@ -240,8 +240,21 @@ overridden by environment variables. It is validated once at startup and fails f
 
 ## Logging
 
-- Use the `logger` exported by `@package/telemetry`. `console.log` MUST NOT appear in committed
-  code.
+- Use the `logger` exported by `@package/telemetry`. `console` MUST NOT appear in committed code,
+  except in these places:
+  - the repository scripts in `scripts/`: GitHub Actions reads the `::error::` annotations of
+    `scripts/check-pull-request.ts` on stdout;
+  - the Claude Code hooks in `.claude/hooks/`: Claude Code reads the answer of a hook on stdout;
+  - the GitHub Actions in `.github/actions/`: they are bundled on their own and cannot depend on
+    `@package/telemetry`, so they print to stdout and stderr with `console`;
+  - a single line that another program reads on stdout, such as a test fixture that prints
+    `ready` for the test that started it. The line carries a
+    `// biome-ignore lint/suspicious/noConsole: <reason>` comment that names this reader.
+
+  Biome's `suspicious/noConsole` reports `console` in the files Biome lints (`files.includes` of
+  `biome.json`), except in `scripts/` and `.github/actions/`, and except on a line suppressed by a
+  `biome-ignore` comment. The hooks are outside `files.includes`, so their exemption is not
+  configured.
 - The structured object comes first, the message second. The message MUST be a static string —
   never interpolated with runtime values, which belong in the object.
   ```ts

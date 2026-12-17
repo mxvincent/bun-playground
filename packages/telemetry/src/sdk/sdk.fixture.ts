@@ -16,4 +16,5 @@ trace.getTracer('sdk-test').startSpan('pending span').end()
 // Keep the process alive until a signal stops it
 setInterval(() => undefined, 1000)
 
+// biome-ignore lint/suspicious/noConsole: sdk.test.ts waits for `ready` on stdout to know the process started
 console.log('ready')
