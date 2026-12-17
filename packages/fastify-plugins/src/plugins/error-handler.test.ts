@@ -1,9 +1,19 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import { Readable } from 'node:stream'
 import { BaseError, ResourceNotFoundError } from '@package/errors'
 import Fastify from 'fastify'
 import { fastifyErrorHandler } from './error-handler'
 
 const UPSTREAM_URL = 'http://10.0.0.12/internal/users'
+const PAYLOAD_STREAM_ERROR_MESSAGE = 'unexpected end of file'
+
+/** A request payload stream that fails, like a decompression stream reading a corrupted body */
+const createFailingStream = (): Readable =>
+	new Readable({
+		read() {
+			this.destroy(new Error(PAYLOAD_STREAM_ERROR_MESSAGE))
+		}
+	})
 
 /** A typed server error whose context must stay internal: 500 by default, like BaseError */
 class UpstreamUnavailableError extends BaseError {
@@ -45,6 +55,11 @@ beforeAll(async () => {
 		throw Object.assign(new Error('GET http://10.0.0.12/internal/users 404'), { statusCode: 404 })
 	})
 	app.post('/validated', { schema: { body: { type: 'object', required: ['name'] } } }, async () => 'ok')
+	// An application preParsing hook registered after the error handler, like a decompression plugin
+	await app.register(async (scope) => {
+		scope.addHook('preParsing', async () => createFailingStream())
+		scope.post('/payload-stream-error', async () => 'ok')
+	})
 	await app.ready()
 })
 
@@ -98,6 +113,14 @@ test('keeps the response of a Fastify client error', async () => {
 	})
 })
 
+test('responds to a request payload stream error with a 400, without its message', async () => {
+	const response = await app.inject({ method: 'POST', url: '/payload-stream-error', payload: { name: 'name' } })
+	expect({ statusCode: response.statusCode, body: response.json() }).toStrictEqual({
+		statusCode: 400,
+		body: { statusCode: 400, code: 'INVALID_REQUEST_PAYLOAD', message: 'Invalid request payload' }
+	})
+})
+
 describe('logs', () => {
 	const errorLogSpy = spyOn(app.log, 'error')
 	const consoleLogSpy = spyOn(console, 'log')
@@ -134,6 +157,11 @@ describe('logs', () => {
 
 	test('does not log an expected 4xx error as an error', async () => {
 		await app.inject({ url: '/missing' })
+		expect(errorLogSpy).not.toHaveBeenCalled()
+	})
+
+	test('does not log a request payload stream error as an error', async () => {
+		await app.inject({ method: 'POST', url: '/payload-stream-error', payload: { name: 'name' } })
 		expect(errorLogSpy).not.toHaveBeenCalled()
 	})
 
