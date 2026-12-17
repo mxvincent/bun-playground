@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test'
 import { http } from 'msw'
 import { config } from '#test-helpers/config'
 import { managementApiServer } from '#test-helpers/management-api'
@@ -40,7 +40,7 @@ describe('RabbitMQManagementApi.getQueueBindings()', () => {
 		managementApiServer.resetHandlers()
 	})
 
-	it('should map RabbitMQ management API response', async () => {
+	test('should map RabbitMQ management API response', async () => {
 		const bindings = await api.listQueueBindings('test-queue')
 		expect(bindings[0]).toEqual(
 			expect.objectContaining({
@@ -49,7 +49,7 @@ describe('RabbitMQManagementApi.getQueueBindings()', () => {
 			})
 		)
 	})
-	it('should hide rabbitmq system bindings', async () => {
+	test('should hide rabbitmq system bindings', async () => {
 		const bindings = await api.listQueueBindings('test-queue')
 		expect(bindings).toEqual([
 			{ exchange: 'loan', routingKey: 'loan.created' },
@@ -101,13 +101,13 @@ describe('shovels', () => {
 		)
 	})
 
-	it('putShovel() returns the created shovel', async () => {
+	test('putShovel() returns the created shovel', async () => {
 		respondToShovels(201)
 		const shovel = await api.putShovel({ sourceQueue: 'source', destinationQueue: 'destination' })
 		expect(shovel.value).toMatchObject({ 'src-queue': 'source', 'dest-queue': 'destination' })
 	})
 
-	it('putShovel() throws when the shovel is not created', async () => {
+	test('putShovel() throws when the shovel is not created', async () => {
 		respondToShovels(400)
 		const creating = api.putShovel({ sourceQueue: 'source', destinationQueue: 'destination' })
 		// The expected URL holds the id, known once the request is sent: let the call settle first
@@ -122,7 +122,7 @@ describe('shovels', () => {
 		)
 	})
 
-	it('deleteShovel() throws when the shovel is not deleted', async () => {
+	test('deleteShovel() throws when the shovel is not deleted', async () => {
 		respondToShovels(404)
 		await expect(api.deleteShovel('id')).rejects.toThrow(
 			expect.objectContaining({
@@ -140,7 +140,7 @@ describe('RabbitMQManagementApi.getQueue()', () => {
 		managementApiServer.resetHandlers()
 	})
 
-	it('throws on a status other than 200 and 404', async () => {
+	test('throws on a status other than 200 and 404', async () => {
 		managementApiServer.use(
 			http.get('https://localhost/api/queues/:vhost/:queue', () => new Response(null, { status: 500 }))
 		)
@@ -163,7 +163,7 @@ describe('queue names in URLs', () => {
 	// A name holding URL separators must reach the API as a single path segment
 	const name = 'orders/eu#1?x=%'
 
-	it('getQueue() encodes the queue name', async () => {
+	test('getQueue() encodes the queue name', async () => {
 		let requestedName: unknown
 		managementApiServer.use(
 			http.get('https://localhost/api/queues/:vhost/:queue', ({ params }) => {
@@ -175,7 +175,7 @@ describe('queue names in URLs', () => {
 		expect(requestedName).toBe(name)
 	})
 
-	it('listQueueBindings() encodes the queue name', async () => {
+	test('listQueueBindings() encodes the queue name', async () => {
 		let requestedName: unknown
 		managementApiServer.use(
 			http.get('https://localhost/api/queues/:vhost/:queue/bindings', ({ params }) => {

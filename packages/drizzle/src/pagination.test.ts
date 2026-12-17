@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'bun:test'
+import { beforeAll, describe, expect, test } from 'bun:test'
 import { sortArrayWith } from '@package/database'
 import { ComparisonFilter, Pagination, Sort } from '@package/query-params'
 import { useDatabaseContext, useDatabaseTransaction } from '#test-helpers/database'
@@ -73,7 +73,7 @@ describe('DrizzleCursorPager.getPage()', () => {
 			await database.database.insert(authors).values(rawDataset)
 		})
 
-		it.each<{ sorts: Sort<keyof AuthorRecord>[]; description: string }>([
+		test.each<{ sorts: Sort<keyof AuthorRecord>[]; description: string }>([
 			{ description: 'asc(id)', sorts: [Sort.asc('id')] },
 			{ description: 'desc(id)', sorts: [Sort.desc('id')] },
 			{ description: 'asc(createdAt)', sorts: [Sort.asc('createdAt')] },
@@ -113,7 +113,7 @@ describe('Performance: allow query without `totalCount` for better performance o
 		await database.database.insert(authors).values(dataset)
 	})
 
-	it('should include `totalCount` as default behaviour', async () => {
+	test('should include `totalCount` as default behaviour', async () => {
 		const pager = createAuthorPager()
 		const query = asQuery(database.database.select().from(authors))
 
@@ -127,7 +127,7 @@ describe('Performance: allow query without `totalCount` for better performance o
 		expect(result.totalCount).toBe(collectionSize)
 	})
 
-	it('should not include `totalCount` when disabled', async () => {
+	test('should not include `totalCount` when disabled', async () => {
 		const pager = createAuthorPager()
 		const query = asQuery(database.database.select().from(authors))
 		const pagination = Pagination.take(5)
@@ -155,7 +155,7 @@ describe('filters', () => {
 		await database.database.insert(authors).values(dataset)
 	})
 
-	it('filters the first page', async () => {
+	test('filters the first page', async () => {
 		const result = await createAuthorPager().getPage({
 			query: asQuery(database.database.select().from(authors)),
 			parameters: { filters: [ComparisonFilter.equal('gender', 'male')], pagination: Pagination.take(2) }
@@ -186,7 +186,7 @@ describe('sorts on a column holding null values', () => {
 		await database.database.insert(dateContainers).values(rawDataset)
 	})
 
-	it.each<{ sorts: Sort<keyof DateContainerRecord>[]; description: string }>([
+	test.each<{ sorts: Sort<keyof DateContainerRecord>[]; description: string }>([
 		{ description: 'asc(b)', sorts: [Sort.asc('b')] },
 		{ description: 'desc(b)', sorts: [Sort.desc('b')] },
 		{ description: 'asc(b) + desc(a)', sorts: [Sort.asc('b'), Sort.desc('a')] },
@@ -210,7 +210,7 @@ describe('sorts on a column holding null values', () => {
 	})
 })
 
-it('does not modify the given sorts', async () => {
+test('does not modify the given sorts', async () => {
 	const sorts = [Sort.desc<keyof AuthorRecord>('createdAt')]
 	await createAuthorPager().getPage({
 		query: asQuery(database.database.select().from(authors)),
@@ -219,7 +219,7 @@ it('does not modify the given sorts', async () => {
 	expect(sorts).toStrictEqual([Sort.desc('createdAt')])
 })
 
-it('rejects a cursor that cannot be decoded', async () => {
+test('rejects a cursor that cannot be decoded', async () => {
 	const page = createAuthorPager().getPage({
 		query: asQuery(database.database.select().from(authors)),
 		parameters: { sorts: [], pagination: Pagination.take(1, 'not-a-cursor') }
@@ -242,7 +242,7 @@ describe('regular expression filters', () => {
 		await database.database.insert(authors).values(dataset)
 	})
 
-	it.each([
+	test.each([
 		[ComparisonFilter.match<keyof AuthorRecord>('name', '^Ali'), ['Alice']],
 		[ComparisonFilter.insensitiveMatch<keyof AuthorRecord>('name', '^ali'), ['Alice', 'alicia']]
 	])('%p matches %p', async (filter, names) => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import { ComparisonFilter, type Filter, LogicalFilter, Pagination, Sort } from '@package/query-params'
 import { QueryStringParameterValidationError } from '@package/query-params-serializer'
 import { integer, PgDialect, pgTable, text, uuid } from 'drizzle-orm/pg-core'
@@ -28,20 +28,20 @@ const columnMapping: ColumnMapping<TestKey> = {
 }
 
 describe('isMappedColumn()', () => {
-	it('should return true for a mapped column', () => {
+	test('should return true for a mapped column', () => {
 		expect(isMappedColumn(Sort.asc('id'), columnMapping)).toBe(true)
 	})
-	it('should return false for an unmapped column', () => {
+	test('should return false for an unmapped column', () => {
 		expect(isMappedColumn(Sort.asc('unknown'), columnMapping)).toBe(false)
 	})
 })
 
 describe('validateSort()', () => {
-	it('should return the sort when path is mapped', () => {
+	test('should return the sort when path is mapped', () => {
 		const sort = Sort.asc('id')
 		expect(validateSort(sort, columnMapping)).toBe(sort)
 	})
-	it('should throw when path is not mapped', () => {
+	test('should throw when path is not mapped', () => {
 		expect(() => validateSort(Sort.asc('unknown'), columnMapping)).toThrow(
 			expect.objectContaining({
 				constructor: QueryStringParameterValidationError,
@@ -53,11 +53,11 @@ describe('validateSort()', () => {
 })
 
 describe('validateSorts()', () => {
-	it('should return sorts when all paths are mapped', () => {
+	test('should return sorts when all paths are mapped', () => {
 		const sorts = [Sort.asc('id'), Sort.desc('name')]
 		expect(validateSorts(sorts, columnMapping)).toEqual(sorts)
 	})
-	it('should throw when any path is not mapped', () => {
+	test('should throw when any path is not mapped', () => {
 		const sorts = [Sort.asc('id'), Sort.asc('unknown')]
 		expect(() => validateSorts(sorts, columnMapping)).toThrow(
 			expect.objectContaining({
@@ -67,7 +67,7 @@ describe('validateSorts()', () => {
 			})
 		)
 	})
-	it('should collect all invalid sorts before throwing', () => {
+	test('should collect all invalid sorts before throwing', () => {
 		const sorts = [Sort.asc('unknown'), Sort.desc('invalid')]
 		expect(() => validateSorts(sorts, columnMapping)).toThrow(
 			expect.objectContaining({
@@ -82,7 +82,7 @@ describe('validateSorts()', () => {
 const toSql = (filter: Filter<TestKey>) => new PgDialect().sqlToQuery(transformFilter(filter, columnMapping))
 
 describe('transformFilter()', () => {
-	it('rejects a comparison operator without SQL translation', () => {
+	test('rejects a comparison operator without SQL translation', () => {
 		const filter = Object.assign(ComparisonFilter.equal<TestKey>('name', 'v'), { operator: 'unsupported' })
 		expect(() => transformFilter(filter as ComparisonFilter<TestKey>, columnMapping)).toThrow(
 			expect.objectContaining({
@@ -94,7 +94,7 @@ describe('transformFilter()', () => {
 		)
 	})
 
-	it.each<[ComparisonFilter<TestKey>, string]>([
+	test.each<[ComparisonFilter<TestKey>, string]>([
 		[ComparisonFilter.equal('name', 'v'), '"test"."name" = $1'],
 		[ComparisonFilter.notEqual('name', 'v'), '"test"."name" <> $1'],
 		[ComparisonFilter.greaterThan('name', 'v'), '"test"."name" > $1'],
@@ -109,21 +109,21 @@ describe('transformFilter()', () => {
 		expect(toSql(filter)).toMatchObject({ sql, params: ['v'] })
 	})
 
-	it.each<[ComparisonFilter<TestKey>, string]>([
+	test.each<[ComparisonFilter<TestKey>, string]>([
 		[ComparisonFilter.in('name', ['a', 'b']), '"test"."name" in ($1, $2)'],
 		[ComparisonFilter.notIn('name', ['a', 'b']), '"test"."name" not in ($1, $2)']
 	])('translates %p into %p', (filter, sql) => {
 		expect(toSql(filter)).toMatchObject({ sql, params: ['a', 'b'] })
 	})
 
-	it.each<[ComparisonFilter<TestKey>, string]>([
+	test.each<[ComparisonFilter<TestKey>, string]>([
 		[ComparisonFilter.null('name'), '"test"."name" is null'],
 		[ComparisonFilter.notNull('name'), '"test"."name" is not null']
 	])('translates %p into %p', (filter, sql) => {
 		expect(toSql(filter)).toMatchObject({ sql, params: [] })
 	})
 
-	it.each<[Filter<TestKey>, string]>([
+	test.each<[Filter<TestKey>, string]>([
 		[
 			LogicalFilter.and([ComparisonFilter.equal('name', 'a'), ComparisonFilter.null('age')]),
 			'("test"."name" = $1 and "test"."age" is null)'
@@ -145,10 +145,10 @@ describe('transformFilter()', () => {
 })
 
 describe('transformFilters()', () => {
-	it('should return empty array for undefined filters', () => {
+	test('should return empty array for undefined filters', () => {
 		expect(transformFilters(undefined, columnMapping)).toEqual([])
 	})
-	it('should transform multiple filters', () => {
+	test('should transform multiple filters', () => {
 		const filters = [ComparisonFilter.equal('name', 'a'), ComparisonFilter.greaterThan('age', '10')]
 		const result = transformFilters(filters, columnMapping)
 		expect(result).toHaveLength(2)
@@ -156,7 +156,7 @@ describe('transformFilters()', () => {
 })
 
 describe('parseAndValidateQueryParameters()', () => {
-	it('should parse and validate with default options', () => {
+	test('should parse and validate with default options', () => {
 		const result = parseAndValidateQueryParameters(
 			{},
 			{
@@ -170,7 +170,7 @@ describe('parseAndValidateQueryParameters()', () => {
 		expect(result.sorts).toEqual([Sort.asc('id')])
 	})
 
-	it('should use custom pagination size', () => {
+	test('should use custom pagination size', () => {
 		const result = parseAndValidateQueryParameters(
 			{ size: 25 },
 			{
@@ -182,7 +182,7 @@ describe('parseAndValidateQueryParameters()', () => {
 		expect(result.pagination.size).toBe(25)
 	})
 
-	it('should parse cursor from after parameter', () => {
+	test('should parse cursor from after parameter', () => {
 		const result = parseAndValidateQueryParameters(
 			{ after: 'cursor-value' },
 			{
@@ -194,7 +194,7 @@ describe('parseAndValidateQueryParameters()', () => {
 		expect(result.pagination.cursor).toBe('cursor-value')
 	})
 
-	it('should throw for invalid sort paths', () => {
+	test('should throw for invalid sort paths', () => {
 		expect(() =>
 			parseAndValidateQueryParameters(
 				{ sorts: 'asc(unknown)' },
@@ -213,7 +213,7 @@ describe('parseAndValidateQueryParameters()', () => {
 		)
 	})
 
-	it('should throw for invalid filter paths', () => {
+	test('should throw for invalid filter paths', () => {
 		expect(() =>
 			parseAndValidateQueryParameters(
 				{ filters: 'equal(unknown,dmFsdWU)' },

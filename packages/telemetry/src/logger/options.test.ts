@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, test } from 'bun:test'
 import { getDefaultLogLevel, getLoggerOptions } from './options'
 import { serializers } from './serializers'
 import { LogLevel } from './types'
@@ -20,17 +20,17 @@ afterEach(() => {
 })
 
 describe('getDefaultLogLevel()', () => {
-	it('uses TELEMETRY_LOG_LEVEL when it is a log level', () => {
+	test('uses TELEMETRY_LOG_LEVEL when it is a log level', () => {
 		setEnvironment({ TELEMETRY_LOG_LEVEL: 'warn' })
 		expect(getDefaultLogLevel()).toBe(LogLevel.WARN)
 	})
 
-	it('falls back to info when TELEMETRY_LOG_LEVEL is not a log level', () => {
+	test('falls back to info when TELEMETRY_LOG_LEVEL is not a log level', () => {
 		setEnvironment({ TELEMETRY_LOG_LEVEL: 'verbose' })
 		expect(getDefaultLogLevel()).toBe(LogLevel.INFO)
 	})
 
-	it.each([
+	test.each([
 		['production', LogLevel.INFO],
 		['test', LogLevel.FATAL],
 		['development', LogLevel.TRACE]
@@ -41,30 +41,30 @@ describe('getDefaultLogLevel()', () => {
 })
 
 describe('getLoggerOptions()', () => {
-	it('writes the message in a "message" property', () => {
+	test('writes the message in a "message" property', () => {
 		expect(getLoggerOptions().messageKey).toBe('message')
 	})
 
-	it('redacts authorization headers', () => {
+	test('redacts authorization headers', () => {
 		expect(getLoggerOptions().redact).toStrictEqual({ paths: ['[*].headers.authorization'] })
 	})
 
-	it('serializes errors', () => {
+	test('serializes errors', () => {
 		expect(getLoggerOptions().serializers?.error).toBe(serializers.error)
 	})
 
-	it('pretty prints outside production', () => {
+	test('pretty prints outside production', () => {
 		setEnvironment({ NODE_ENV: 'development' })
 		expect(getLoggerOptions().transport).toMatchObject({ target: 'pino-pretty' })
 	})
 
-	it('writes JSON in production', () => {
+	test('writes JSON in production', () => {
 		setEnvironment({ NODE_ENV: 'production' })
 		expect(getLoggerOptions().transport).toBeUndefined()
 	})
 })
 
-it('the pino-pretty transport is a runtime dependency', async () => {
+test('the pino-pretty transport is a runtime dependency', async () => {
 	// The transport is loaded at runtime outside production: installs without dev dependencies need it
 	const packageJson = await Bun.file(new URL('../../package.json', import.meta.url)).json()
 	expect(Object.keys(packageJson.dependencies)).toContain('pino-pretty')

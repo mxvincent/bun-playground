@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, mock, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
 import { invariant, jsonToBuffer } from '@package/core'
 import { logger } from '@package/telemetry'
 import type { ConsumeMessage, Options } from 'amqplib'
@@ -76,7 +76,7 @@ beforeEach(() => {
 })
 
 describe('Consumer.start()', () => {
-	it('should start consumer', async () => {
+	test('should start consumer', async () => {
 		await consumer.start()
 
 		expect(mockClient.createChannel).toHaveBeenCalledWith({ name: queue })
@@ -102,7 +102,7 @@ describe('Consumer.start()', () => {
 		)
 	})
 
-	it('should not start if already started', async () => {
+	test('should not start if already started', async () => {
 		await consumer.start()
 		await consumer.start()
 
@@ -115,7 +115,7 @@ describe('Consumer.start()', () => {
 })
 
 describe('Consumer.setConcurrency()', () => {
-	it('should update prefetch count and restart subscription', async () => {
+	test('should update prefetch count and restart subscription', async () => {
 		await consumer.start()
 		clearAllMocks()
 
@@ -132,14 +132,14 @@ describe('Consumer.setConcurrency()', () => {
 })
 
 describe('Consumer.stop()', () => {
-	it('should cancel subscription if running', async () => {
+	test('should cancel subscription if running', async () => {
 		await consumer.start()
 		await consumer.stop()
 
 		expect(mockChannel.cancel).toHaveBeenCalledWith('amq.ctag-test')
 	})
 
-	it('should do nothing if not running', async () => {
+	test('should do nothing if not running', async () => {
 		await consumer.stop()
 
 		expect(mockChannel.cancel).not.toHaveBeenCalled()
@@ -151,7 +151,7 @@ describe('Consumer.consumeMessage()', () => {
 		await consumer.start()
 	})
 
-	it('should process valid message successfully', async () => {
+	test('should process valid message successfully', async () => {
 		const content = createMeasureMessageContent()
 		const message = createFakeMessage(jsonToBuffer(content))
 
@@ -174,7 +174,7 @@ describe('Consumer.consumeMessage()', () => {
 		)
 	})
 
-	it('should ignore null messages', async () => {
+	test('should ignore null messages', async () => {
 		await sendMessage(null)
 
 		expect(handler).not.toHaveBeenCalled()
@@ -307,20 +307,20 @@ describe('Consumer retry on handler failure', () => {
 describe('Consumer with an unprocessable message', () => {
 	const invalidMessage = () => createFakeMessage(jsonToBuffer(INVALID_CONTENT))
 
-	it('sends it to the unprocessable queue of the consumed queue', async () => {
+	test('sends it to the unprocessable queue of the consumed queue', async () => {
 		await consumer.start()
 		await sendMessage(invalidMessage())
 		expect(mockChannel.sendToQueue).toHaveBeenCalledWith('test-queue.unprocessable', expect.any(Buffer))
 	})
 
-	it('acks it without calling the handler', async () => {
+	test('acks it without calling the handler', async () => {
 		await consumer.start()
 		const message = invalidMessage()
 		await sendMessage(message)
 		expect([handler.mock.calls.length, mockChannel.ack.mock.lastCall]).toStrictEqual([0, [message]])
 	})
 
-	it('does not keep it when keepUnprocessableMessages is disabled', async () => {
+	test('does not keep it when keepUnprocessableMessages is disabled', async () => {
 		const withoutKeep = new Consumer(mockClient as never, {
 			queue,
 			schema: MeasureMessageSchema,

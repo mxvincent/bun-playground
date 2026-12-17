@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import { ComparisonFilter, LogicalFilter } from './filters'
 import {
 	isArrayComparisonFilter,
@@ -37,11 +37,11 @@ describe.each<{ guard: (value: unknown) => boolean; accepted: string[] }>([
 	{ guard: isLogicalFilter, accepted: ['logical'] },
 	{ guard: isFilter, accepted: ['array', 'null', 'value', 'logical'] }
 ])('$guard.name()', ({ guard, accepted }) => {
-	it.each(Object.entries(FILTERS))('%s filter', (kind, filter) => {
+	test.each(Object.entries(FILTERS))('%s filter', (kind, filter) => {
 		expect(guard(filter)).toBe(accepted.includes(kind))
 	})
 
-	it.each(NOT_FILTERS)('rejects %p', (value) => {
+	test.each(NOT_FILTERS)('rejects %p', (value) => {
 		expect(guard(value)).toBe(false)
 	})
 })
@@ -59,11 +59,11 @@ describe.each<{ guard: (value: unknown) => boolean; accepted: string }>([
 	{ guard: isValueComparisonOperator, accepted: 'value' },
 	{ guard: isLogicalOperator, accepted: 'logical' }
 ])('$guard.name()', ({ guard, accepted }) => {
-	it.each(Object.entries(OPERATORS))('%s operators', (kind, operators) => {
+	test.each(Object.entries(OPERATORS))('%s operators', (kind, operators) => {
 		expect(operators.map(guard)).toStrictEqual(operators.map(() => kind === accepted))
 	})
 
-	it.each([[null], [1], ['unknown']])('rejects %p', (value) => {
+	test.each([[null], [1], ['unknown']])('rejects %p', (value) => {
 		expect(guard(value)).toBe(false)
 	})
 })

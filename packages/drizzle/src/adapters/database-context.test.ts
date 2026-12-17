@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from 'bun:test'
 import { logger } from '@package/telemetry'
 import pg, { DatabaseError } from 'pg'
 import { getConnectionConfig, TEST_DATABASE } from '#test-helpers/database'
@@ -35,21 +35,21 @@ afterAll(async () => {
 })
 
 describe('DrizzleDatabaseContext', () => {
-	it('commits a transaction', async () => {
+	test('commits a transaction', async () => {
 		await context.startTransaction()
 		await insert('committed')
 		await context.commitTransaction()
 		expect(await values()).toEqual(['committed'])
 	})
 
-	it('rolls back a transaction', async () => {
+	test('rolls back a transaction', async () => {
 		await context.startTransaction()
 		await insert('rolled back')
 		await context.rollbackTransaction()
 		expect(await values()).toEqual([])
 	})
 
-	it('rolls back a nested transaction to its savepoint only', async () => {
+	test('rolls back a nested transaction to its savepoint only', async () => {
 		await context.startTransaction()
 		await insert('outer')
 		await context.startTransaction()
@@ -59,14 +59,14 @@ describe('DrizzleDatabaseContext', () => {
 		expect(await values()).toEqual(['outer'])
 	})
 
-	it('is active between start and commit only', async () => {
+	test('is active between start and commit only', async () => {
 		await context.startTransaction()
 		const isActive = context.isTransactionActive
 		await context.commitTransaction()
 		expect([isActive, context.isTransactionActive]).toEqual([true, false])
 	})
 
-	it.each([
+	test.each([
 		'commitTransaction',
 		'rollbackTransaction'
 	] as const)('ignores %s without transaction, so the next transaction still works', async (method) => {
@@ -77,7 +77,7 @@ describe('DrizzleDatabaseContext', () => {
 		expect([await values(), context.isTransactionActive]).toEqual([['after'], false])
 	})
 
-	it('keeps the outer changes when the commit of a failed savepoint throws and the savepoint is rolled back', async () => {
+	test('keeps the outer changes when the commit of a failed savepoint throws and the savepoint is rolled back', async () => {
 		await context.startTransaction()
 		await insert('outer')
 		await context.startTransaction()
@@ -96,7 +96,7 @@ describe('DrizzleDatabaseContext', () => {
 		expect(await values()).toEqual(['outer'])
 	})
 
-	it('ends the transaction when the top-level commit throws', async () => {
+	test('ends the transaction when the top-level commit throws', async () => {
 		await context.startTransaction()
 		// A deferred unique constraint is only checked by the COMMIT
 		await client.query('create temp table deferred_unique (value int unique deferrable initially deferred)')
@@ -111,7 +111,7 @@ describe('DrizzleDatabaseContext', () => {
 		expect(context.isTransactionActive).toBe(false)
 	})
 
-	it('throws when committing a transaction whose statement failed, which PostgreSQL rolls back', async () => {
+	test('throws when committing a transaction whose statement failed, which PostgreSQL rolls back', async () => {
 		await context.startTransaction()
 		await insert('lost')
 		await client.query(`insert into ${TABLE} (value) values (null)`).catch(() => undefined)
@@ -124,7 +124,7 @@ describe('DrizzleDatabaseContext', () => {
 		expect([await values(), context.isTransactionActive]).toEqual([[], false])
 	})
 
-	it('logs a failed rollback instead of throwing, and leaves the level', async () => {
+	test('logs a failed rollback instead of throwing, and leaves the level', async () => {
 		const errorLogSpy = spyOn(logger, 'error')
 		await context.startTransaction()
 		await context.startTransaction()
@@ -135,7 +135,7 @@ describe('DrizzleDatabaseContext', () => {
 		expect([context.isTransactionActive, loggedMessage]).toEqual([true, 'Transaction rollback failed.'])
 	})
 
-	it.each([
+	test.each([
 		['commitTransaction', 'There is no transaction to commit.'],
 		['rollbackTransaction', 'There is no transaction to rollback.']
 	] as const)('warns about %s without transaction', async (method, message) => {
@@ -147,7 +147,7 @@ describe('DrizzleDatabaseContext', () => {
 })
 
 describe('DrizzleDatabaseContext.transaction()', () => {
-	it('commits the changes of the callback and returns its result', async () => {
+	test('commits the changes of the callback and returns its result', async () => {
 		const result = await context.transaction(async () => {
 			await insert('committed')
 			return 'result'
@@ -155,7 +155,7 @@ describe('DrizzleDatabaseContext.transaction()', () => {
 		expect([result, await values(), context.isTransactionActive]).toEqual(['result', ['committed'], false])
 	})
 
-	it('rolls back the changes of a failing callback and rethrows its error', async () => {
+	test('rolls back the changes of a failing callback and rethrows its error', async () => {
 		const failure = context.transaction(async () => {
 			await insert('rolled back')
 			throw new Error('failure')
@@ -164,7 +164,7 @@ describe('DrizzleDatabaseContext.transaction()', () => {
 		expect([await values(), context.isTransactionActive]).toEqual([[], false])
 	})
 
-	it('rolls back the levels that a failing callback left open', async () => {
+	test('rolls back the levels that a failing callback left open', async () => {
 		const failure = context.transaction(async () => {
 			await insert('rolled back')
 			await context.startTransaction()
@@ -174,7 +174,7 @@ describe('DrizzleDatabaseContext.transaction()', () => {
 		expect([await values(), context.isTransactionActive]).toEqual([[], false])
 	})
 
-	it('runs a nested call in a savepoint', async () => {
+	test('runs a nested call in a savepoint', async () => {
 		await context.transaction(async () => {
 			await insert('outer')
 			await context
@@ -187,7 +187,7 @@ describe('DrizzleDatabaseContext.transaction()', () => {
 		expect(await values()).toEqual(['outer'])
 	})
 
-	it('rethrows the rolled back commit of a failed statement without rolling back again', async () => {
+	test('rethrows the rolled back commit of a failed statement without rolling back again', async () => {
 		const warnLogSpy = spyOn(logger, 'warn')
 		const failure = context.transaction(async () => {
 			await insert('lost')

@@ -1,4 +1,4 @@
-import { afterAll, expect, it, spyOn } from 'bun:test'
+import { afterAll, expect, spyOn, test } from 'bun:test'
 import { ComparisonFilter, LogicalFilter } from '@package/query-params'
 import { useDatabaseContext } from '#test-helpers/database'
 import { Author } from '#test-helpers/entities'
@@ -14,21 +14,21 @@ afterAll(() => {
 })
 
 // The SQL of each operator is covered by comparison.test.ts: only the composition is tested here
-it('should add a comparison string to a query', () => {
+test('should add a comparison string to a query', () => {
 	const queryBuilder = database.manager.createQueryBuilder(Author, 'author').select('id')
 	const queryStringBase = queryBuilder.getQuery()
 	applyFilters(queryBuilder, [ComparisonFilter.equal('author.a', 'value')])
 	expect(queryBuilder.getQuery()).toEqual(`${queryStringBase} WHERE author.a = :parameter`)
 })
 
-it('should add many comparison string to a query', async () => {
+test('should add many comparison string to a query', async () => {
 	const queryBuilder = database.manager.createQueryBuilder(Author, 'author').select('id')
 	const queryStringBase = queryBuilder.getQuery()
 	applyFilters(queryBuilder, [ComparisonFilter.equal('author.a', 'value'), ComparisonFilter.equal('author.b', 'value')])
 	expect(queryBuilder.getQuery()).toEqual(`${queryStringBase} WHERE author.a = :parameter AND author.b = :parameter`)
 })
 
-it('should apply `or` filter at root', async () => {
+test('should apply `or` filter at root', async () => {
 	const queryBuilder = database.manager.createQueryBuilder(Author, 'author').select('id')
 	const queryStringBase = queryBuilder.getQuery()
 	applyFilters(queryBuilder, [
@@ -37,7 +37,7 @@ it('should apply `or` filter at root', async () => {
 	expect(queryBuilder.getQuery()).toEqual(`${queryStringBase} WHERE (author.a = :parameter OR author.b = :parameter)`)
 })
 
-it('should apply nested logical', async () => {
+test('should apply nested logical', async () => {
 	const queryBuilder = database.manager.createQueryBuilder(Author, 'author').select('id')
 	const queryStringBase = queryBuilder.getQuery()
 	applyFilters(queryBuilder, [
@@ -49,7 +49,7 @@ it('should apply nested logical', async () => {
 	)
 })
 
-it('should apply a logical filter nested in an `or` filter', async () => {
+test('should apply a logical filter nested in an `or` filter', async () => {
 	const queryBuilder = database.manager.createQueryBuilder(Author, 'author').select('id')
 	const queryStringBase = queryBuilder.getQuery()
 	applyFilters(queryBuilder, [

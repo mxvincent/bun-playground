@@ -1,4 +1,4 @@
-import { expect, it } from 'bun:test'
+import { expect, test } from 'bun:test'
 import {
 	ARRAY_COMPARISON_OPERATORS,
 	ArrayComparisonFilter,
@@ -24,7 +24,7 @@ const FILTERS: Filter[] = [
 	)
 ]
 
-it.each(
+test.each(
 	FILTERS.map((filter) => [filter.operator, filter])
 )('parses back a serialized %s filter', (_operator, filter) => {
 	expect(parseFilters(serializeFilters([filter]))).toStrictEqual([filter])

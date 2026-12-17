@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import { RETRY_EXCHANGE } from '../amqp/retry'
 import { AmqpConfigError } from '../errors/amqp-config-error'
 import type { ManagementApiQueue } from '../management/types'
@@ -13,7 +13,7 @@ import {
 const consumerQueue = new AmqpQueue({ name: 'orders', type: QueueType.CLASSIC })
 
 describe('new AmqpQueue()', () => {
-	it('defaults to a quorum consumer queue without binding', () => {
+	test('defaults to a quorum consumer queue without binding', () => {
 		expect(new AmqpQueue({ name: 'orders' })).toMatchObject({
 			type: QueueType.QUORUM,
 			role: QueueRole.CONSUMER,
@@ -21,13 +21,13 @@ describe('new AmqpQueue()', () => {
 		})
 	})
 
-	it('declares its type in the queue arguments', () => {
+	test('declares its type in the queue arguments', () => {
 		expect(consumerQueue.options.arguments).toStrictEqual({ 'x-queue-type': QueueType.CLASSIC })
 	})
 })
 
 describe('derived queues', () => {
-	it('retryAttemptQueueFrom() delays the message, then dead-letters it to the retry exchange', () => {
+	test('retryAttemptQueueFrom() delays the message, then dead-letters it to the retry exchange', () => {
 		expect(AmqpQueue.retryAttemptQueueFrom(consumerQueue, 2)).toMatchObject({
 			name: 'orders.retry-2',
 			type: QueueType.CLASSIC,
@@ -40,7 +40,7 @@ describe('derived queues', () => {
 		})
 	})
 
-	it('retryFailureQueueFrom() keeps the messages 7 days', () => {
+	test('retryFailureQueueFrom() keeps the messages 7 days', () => {
 		expect(AmqpQueue.retryFailureQueueFrom(consumerQueue)).toMatchObject({
 			name: 'orders.retry-failure',
 			role: QueueRole.RETRY_FAILURE,
@@ -48,7 +48,7 @@ describe('derived queues', () => {
 		})
 	})
 
-	it('unprocessableQueueFrom() keeps the messages 7 days', () => {
+	test('unprocessableQueueFrom() keeps the messages 7 days', () => {
 		expect(AmqpQueue.unprocessableQueueFrom(consumerQueue)).toMatchObject({
 			name: 'orders.unprocessable',
 			role: QueueRole.UNPROCESSABLE,
@@ -56,7 +56,7 @@ describe('derived queues', () => {
 		})
 	})
 
-	it.each([
+	test.each([
 		[
 			'retryAttemptQueueFrom',
 			() => AmqpQueue.retryAttemptQueueFrom(AmqpQueue.retryFailureQueueFrom(consumerQueue), 1),
@@ -89,7 +89,7 @@ describe('AmqpQueue.fromAmqpQueue()', () => {
 		arguments: { 'x-dead-letter-exchange': 'dlx', 'x-dead-letter-routing-key': 'dead', 'x-message-ttl': 1000 }
 	} as unknown as ManagementApiQueue
 
-	it('reads the dead letter and ttl arguments of a declared queue', () => {
+	test('reads the dead letter and ttl arguments of a declared queue', () => {
 		expect(AmqpQueue.fromAmqpQueue(declared, [{ exchange: 'loan', routingKey: 'loan.created' }])).toMatchObject({
 			name: 'orders',
 			type: QueueType.QUORUM,
@@ -100,16 +100,16 @@ describe('AmqpQueue.fromAmqpQueue()', () => {
 })
 
 describe('AmqpQueue.argumentEquals()', () => {
-	it('is true for the same options', () => {
+	test('is true for the same options', () => {
 		expect(new AmqpQueue({ name: 'orders' }).argumentEquals(new AmqpQueue({ name: 'orders' }))).toBe(true)
 	})
 
-	it('is false for other options', () => {
+	test('is false for other options', () => {
 		const withTtl = new AmqpQueue({ name: 'orders', options: { messageTtl: 1000 } })
 		expect(new AmqpQueue({ name: 'orders' }).argumentEquals(withTtl)).toBe(false)
 	})
 
-	it('throws for queues with other names', () => {
+	test('throws for queues with other names', () => {
 		expect(() => new AmqpQueue({ name: 'orders' }).argumentEquals(new AmqpQueue({ name: 'other' }))).toThrow(
 			expect.objectContaining({ constructor: AmqpConfigError, message: 'Compared queue config name should be equals.' })
 		)

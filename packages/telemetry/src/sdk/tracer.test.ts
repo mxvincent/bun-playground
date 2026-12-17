@@ -1,8 +1,8 @@
-import { expect, it } from 'bun:test'
+import { expect, test } from 'bun:test'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
 import { getTraceExporter } from './tracer'
 
-it('exports the traces with OTLP over HTTP', () => {
+test('exports the traces with OTLP over HTTP', () => {
 	const exporter = getTraceExporter({
 		service: { namespace: 'local', name: 'account', version: '1.0.0' },
 		exporter: { type: 'HTTP' },
@@ -11,7 +11,7 @@ it('exports the traces with OTLP over HTTP', () => {
 	expect(exporter).toBeInstanceOf(OTLPTraceExporter)
 })
 
-it('exports the traces to the configured url', async () => {
+test('exports the traces to the configured url', async () => {
 	const requestedPaths: string[] = []
 	const server = Bun.serve({
 		port: 0,

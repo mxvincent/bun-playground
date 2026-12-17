@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import type { TelemetryConfig } from './config/schemas'
 import { getResource, getResourceDetectors } from './resources'
 
@@ -8,7 +8,7 @@ const config = (container: boolean): TelemetryConfig => ({
 	detectors: { container }
 })
 
-it('getResource() describes the service', () => {
+test('getResource() describes the service', () => {
 	expect(getResource(config(false)).attributes).toStrictEqual({
 		'service.namespace': 'local',
 		'service.name': 'account',
@@ -17,11 +17,11 @@ it('getResource() describes the service', () => {
 })
 
 describe('getResourceDetectors()', () => {
-	it('detects the environment, the process and the host', () => {
+	test('detects the environment, the process and the host', () => {
 		expect(getResourceDetectors(config(false))).toHaveLength(3)
 	})
 
-	it('also detects the container when enabled', () => {
+	test('also detects the container when enabled', () => {
 		expect(getResourceDetectors(config(true))).toHaveLength(4)
 	})
 })

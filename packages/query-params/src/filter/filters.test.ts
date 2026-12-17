@@ -1,4 +1,4 @@
-import { describe, expect, it, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import {
 	ArrayComparisonFilter,
 	ComparisonFilter,
@@ -10,7 +10,7 @@ import {
 import { ComparisonOperator, LogicalOperator } from './operators'
 
 describe('ComparisonFilter factories', () => {
-	it.each([
+	test.each([
 		[ComparisonFilter.equal, ComparisonOperator.EQUAL],
 		[ComparisonFilter.notEqual, ComparisonOperator.NOT_EQUAL],
 		[ComparisonFilter.lessThan, ComparisonOperator.LESS_THAN],
@@ -25,14 +25,14 @@ describe('ComparisonFilter factories', () => {
 		expect(factory('path', 'value')).toStrictEqual(new ValueComparisonFilter(operator, 'path', 'value'))
 	})
 
-	it.each([
+	test.each([
 		[ComparisonFilter.in, ComparisonOperator.IN],
 		[ComparisonFilter.notIn, ComparisonOperator.NOT_IN]
 	] as const)('creates an array filter with the %p operator', (factory, operator) => {
 		expect(factory('path', ['a'])).toStrictEqual(new ArrayComparisonFilter(operator, 'path', ['a']))
 	})
 
-	it.each([
+	test.each([
 		[ComparisonFilter.null, ComparisonOperator.NULL],
 		[ComparisonFilter.notNull, ComparisonOperator.NOT_NULL]
 	] as const)('creates a null filter with the %p operator', (factory, operator) => {
@@ -43,7 +43,7 @@ describe('ComparisonFilter factories', () => {
 describe('LogicalFilter factories', () => {
 	const filters = [ComparisonFilter.null('path')]
 
-	it.each([
+	test.each([
 		[LogicalFilter.and, LogicalOperator.AND],
 		[LogicalFilter.or, LogicalOperator.OR]
 	] as const)('creates a logical filter with the %p operator', (factory, operator) => {
@@ -52,7 +52,7 @@ describe('LogicalFilter factories', () => {
 })
 
 describe('toJSON()', () => {
-	it('serializes a value filter', () => {
+	test('serializes a value filter', () => {
 		expect<unknown>(ComparisonFilter.equal('path', 'a').toJSON()).toStrictEqual({
 			type: 'comparison',
 			operator: 'equal',
@@ -61,7 +61,7 @@ describe('toJSON()', () => {
 		})
 	})
 
-	it('serializes an array filter', () => {
+	test('serializes an array filter', () => {
 		expect<unknown>(ComparisonFilter.in('path', ['a']).toJSON()).toStrictEqual({
 			type: 'comparison',
 			operator: 'in',
@@ -70,7 +70,7 @@ describe('toJSON()', () => {
 		})
 	})
 
-	it('serializes a null filter', () => {
+	test('serializes a null filter', () => {
 		expect<unknown>(ComparisonFilter.null('path').toJSON()).toStrictEqual({
 			type: 'comparison',
 			operator: 'null',
@@ -78,7 +78,7 @@ describe('toJSON()', () => {
 		})
 	})
 
-	it('serializes the nested filters of a logical filter', () => {
+	test('serializes the nested filters of a logical filter', () => {
 		expect<unknown>(LogicalFilter.or([ComparisonFilter.null('path')]).toJSON()).toStrictEqual({
 			type: 'logical',
 			operator: 'or',

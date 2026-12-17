@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, test } from 'bun:test'
 import { testDataSource } from '#test-helpers/data-source'
 import { useDatabaseContext } from '#test-helpers/database'
 import { Author } from '#test-helpers/entities'
@@ -16,13 +16,13 @@ describe('TypeormDatabaseContext.transaction()', () => {
 		await testDataSource.manager.delete(Author, { id: author.id })
 	})
 
-	it('commits the changes of the callback', async () => {
+	test('commits the changes of the callback', async () => {
 		const context = new TypeormDatabaseContext(testDataSource)
 		await context.transaction((manager) => manager.insert(Author, author))
 		expect(await isPersisted()).toBe(true)
 	})
 
-	it('rolls back the changes of a failing callback and rethrows its error', async () => {
+	test('rolls back the changes of a failing callback and rethrows its error', async () => {
 		const context = new TypeormDatabaseContext(testDataSource)
 		const failure = context.transaction(async (manager) => {
 			await manager.insert(Author, author)
@@ -32,12 +32,12 @@ describe('TypeormDatabaseContext.transaction()', () => {
 		expect(await isPersisted()).toBe(false)
 	})
 
-	it('returns the result of the callback', async () => {
+	test('returns the result of the callback', async () => {
 		const context = new TypeormDatabaseContext(testDataSource)
 		expect(await context.transaction(async () => 'result')).toBe('result')
 	})
 
-	it('ends the transaction once the callback is done', async () => {
+	test('ends the transaction once the callback is done', async () => {
 		const context = new TypeormDatabaseContext(testDataSource)
 		await context.transaction(async () => undefined)
 		expect(context.isTransactionActive).toBe(false)
@@ -53,7 +53,7 @@ describe('nested TypeormDatabaseContext.transaction()', () => {
 		await testDataSource.manager.delete(Author, [outer.id, inner.id])
 	})
 
-	it('keeps the outer transaction active after the inner one', async () => {
+	test('keeps the outer transaction active after the inner one', async () => {
 		const context = new TypeormDatabaseContext(testDataSource)
 		let isOuterActive = false
 		await context.transaction(async () => {
@@ -63,7 +63,7 @@ describe('nested TypeormDatabaseContext.transaction()', () => {
 		expect(isOuterActive).toBe(true)
 	})
 
-	it('rolls back the inner changes when the outer callback fails', async () => {
+	test('rolls back the inner changes when the outer callback fails', async () => {
 		const context = new TypeormDatabaseContext(testDataSource)
 		const failure = context.transaction(async (manager) => {
 			await context.transaction((innerManager) => innerManager.insert(Author, inner))
@@ -74,7 +74,7 @@ describe('nested TypeormDatabaseContext.transaction()', () => {
 		expect([await isPersisted(inner), await isPersisted(outer)]).toEqual([false, false])
 	})
 
-	it('keeps the outer changes when the inner callback fails', async () => {
+	test('keeps the outer changes when the inner callback fails', async () => {
 		const context = new TypeormDatabaseContext(testDataSource)
 		await context.transaction(async (manager) => {
 			await manager.insert(Author, outer)

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, it, mock, spyOn } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 import { logger } from '@package/telemetry'
 import Fastify from 'fastify'
 import { fastifyRequestContext } from './request-context'
@@ -29,12 +29,12 @@ afterAll(async () => {
 	await app.close()
 })
 
-it('logs the start of a request', async () => {
+test('logs the start of a request', async () => {
 	await app.inject({ url: '/status/200' })
 	expect(requestLogger.info).toHaveBeenCalledWith(expect.anything(), 'Request started')
 })
 
-it('logs the actor set by a hook registered after the logger plugin', async () => {
+test('logs the actor set by a hook registered after the logger plugin', async () => {
 	const authenticatedApp = Fastify()
 	await authenticatedApp.register(fastifyRequestContext)
 	await authenticatedApp.register(fastifyRequestLogger)
@@ -51,7 +51,7 @@ it('logs the actor set by a hook registered after the logger plugin', async () =
 	)
 })
 
-it.each([
+test.each([
 	[200, 'info'],
 	[404, 'warn'],
 	[500, 'error']

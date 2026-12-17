@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { createSyncLogger, logger, syncLogger } from './logger'
 import { getLoggerOptions } from './options'
 
-it('syncLogger has the level of logger', () => {
+test('syncLogger has the level of logger', () => {
 	expect(syncLogger.level).toBe(logger.level)
 })
 
@@ -20,11 +20,11 @@ describe('createSyncLogger() with the production options', () => {
 		process.env.NODE_ENV = initialEnvironment
 	})
 
-	it('writes the message in a "message" property', () => {
+	test('writes the message in a "message" property', () => {
 		expect(JSON.parse(lines.join(''))).toMatchObject({ message: 'request' })
 	})
 
-	it('redacts authorization headers', () => {
+	test('redacts authorization headers', () => {
 		expect(JSON.parse(lines.join('')).request.headers.authorization).toBe('[Redacted]')
 	})
 })

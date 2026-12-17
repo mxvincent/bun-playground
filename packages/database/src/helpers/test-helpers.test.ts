@@ -1,9 +1,9 @@
-import { expect, it, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 import { PaginationCursorTransformer } from '@package/query-params'
 import { InvalidSliceOptionError } from '../errors'
 import { type Author, createAuthors, slice } from './test-helpers'
 
-it('createAuthors() spreads the authors over every gender', () => {
+test('createAuthors() spreads the authors over every gender', () => {
 	expect(createAuthors(3).map(({ gender }) => gender)).toStrictEqual(['female', 'male', 'unknown'])
 })
 

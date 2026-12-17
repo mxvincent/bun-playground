@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'bun:test'
+import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { getTelemetryConfig } from './config'
 import { TelemetryConfigKey } from './enums'
 
@@ -24,7 +24,7 @@ afterEach(() => {
 	}
 })
 
-it('builds the configuration from the environment and its defaults', () => {
+test('builds the configuration from the environment and its defaults', () => {
 	delete process.env[TelemetryConfigKey.DETECTOR_CONTAINER]
 	expect(getTelemetryConfig()).toStrictEqual({
 		service: { namespace: 'staging', name: 'account', version: '1.0.0' },
@@ -33,7 +33,7 @@ it('builds the configuration from the environment and its defaults', () => {
 	})
 })
 
-it.each([
+test.each([
 	['true', true],
 	['false', false]
 ])('reads the container detector flag %p as a boolean', (value, container) => {

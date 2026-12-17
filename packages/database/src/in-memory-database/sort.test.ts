@@ -1,8 +1,8 @@
-import { expect, it } from 'bun:test'
+import { expect, test } from 'bun:test'
 import { Sort } from '@package/query-params'
 import { sortArrayWith } from './sort'
 
-it('single sort', () => {
+test('single sort', () => {
 	const values = [
 		{ a: 'a', b: 1 },
 		{ a: 'b', b: 2 },
@@ -22,7 +22,7 @@ it('single sort', () => {
 	])
 })
 
-it('dual sort', () => {
+test('dual sort', () => {
 	const values = [
 		{ a: 'a', b: 1 },
 		{ a: 'b', b: 2 },
@@ -42,7 +42,7 @@ it('dual sort', () => {
 	])
 })
 
-it('dual sort with opposite direction', () => {
+test('dual sort with opposite direction', () => {
 	const values = [
 		{ a: 'a', b: 1 },
 		{ a: 'b', b: 2 },
@@ -62,7 +62,7 @@ it('dual sort with opposite direction', () => {
 	])
 })
 
-it.each([
+test.each([
 	[Sort.asc('a'), [1, 2, null]],
 	[Sort.desc('a'), [null, 2, 1]]
 ] as const)('sorts null values like PostgreSQL with %p: NULLS LAST in asc, NULLS FIRST in desc', (sort, expected) => {

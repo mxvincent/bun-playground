@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'bun:test'
+import { afterEach, expect, test } from 'bun:test'
 import { ComparisonFilter } from '@package/query-params'
 import { QueryStringParameterValidationError } from '../shared/errors'
 import { parseFilters } from './parse'
@@ -25,21 +25,21 @@ afterEach(() => {
 	resetFilterValueEncoding()
 })
 
-it('uses base64url by default', () => {
+test('uses base64url by default', () => {
 	expect(getFilterValueEncoding()).toBe(BASE64URL_FILTER_VALUE_ENCODING)
 })
 
-it('serializes the values with the configured encoding', () => {
+test('serializes the values with the configured encoding', () => {
 	configureFilterValueEncoding(hexEncoding)
 	expect(serializeFilters([ComparisonFilter.in('a', ['x', 'y'])])).toStrictEqual(['in(a,78,79)'])
 })
 
-it('parses the values with the configured encoding', () => {
+test('parses the values with the configured encoding', () => {
 	configureFilterValueEncoding(hexEncoding)
 	expect(parseFilters('equal(a,78)')).toStrictEqual([ComparisonFilter.equal('a', 'x')])
 })
 
-it('turns a failure of the configured decoder into a validation error', () => {
+test('turns a failure of the configured decoder into a validation error', () => {
 	configureFilterValueEncoding(hexEncoding)
 	expect(() => parseFilters('equal(a,zz)')).toThrow(
 		expect.objectContaining({
@@ -50,7 +50,7 @@ it('turns a failure of the configured decoder into a validation error', () => {
 	)
 })
 
-it('restores base64url', () => {
+test('restores base64url', () => {
 	configureFilterValueEncoding(hexEncoding)
 	resetFilterValueEncoding()
 	expect(getFilterValueEncoding()).toBe(BASE64URL_FILTER_VALUE_ENCODING)

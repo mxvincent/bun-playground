@@ -1,4 +1,4 @@
-import { expect, it } from 'bun:test'
+import { expect, test } from 'bun:test'
 
 const EXIT_TIMEOUT = 5000
 
@@ -25,7 +25,7 @@ const startFixture = async (fixture: string, args: string[] = []) => {
 const waitForExit = (child: Bun.Subprocess) =>
 	Promise.race([child.exited, Bun.sleep(EXIT_TIMEOUT).then(() => 'still running')])
 
-it.each(['SIGINT', 'SIGTERM'] as const)(
+test.each(['SIGINT', 'SIGTERM'] as const)(
 	'flushes the pending spans then exits on %s',
 	async (signal) => {
 		const requestedPaths: string[] = []
@@ -49,7 +49,7 @@ it.each(['SIGINT', 'SIGTERM'] as const)(
 	EXIT_TIMEOUT * 2
 )
 
-it.each(['SIGINT', 'SIGTERM'] as const)(
+test.each(['SIGINT', 'SIGTERM'] as const)(
 	'keeps the default exit on %s when the SDK is not started',
 	async (signal) => {
 		const child = await startFixture('disabled.fixture.ts')

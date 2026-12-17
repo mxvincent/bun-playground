@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from 'bun:test'
+import { afterAll, beforeAll, expect, test } from 'bun:test'
 import Fastify from 'fastify'
 import { fastifyRequestContext, requestContext } from './request-context'
 
@@ -14,17 +14,17 @@ afterAll(async () => {
 	await app.close()
 })
 
-it('exposes the request in the context of the handler', async () => {
+test('exposes the request in the context of the handler', async () => {
 	const response = await app.inject({ url: '/organizations/1' })
 	expect(response.json<unknown>()).toMatchObject({ method: 'GET', path: '/organizations/:id', params: { id: '1' } })
 })
 
-it('returns the request id in the x-request-id header', async () => {
+test('returns the request id in the x-request-id header', async () => {
 	const response = await app.inject({ url: '/organizations/1' })
 	expect(response.headers['x-request-id']).toBe(response.json().id)
 })
 
-it('reads the actor set by a hook registered after the context plugin', async () => {
+test('reads the actor set by a hook registered after the context plugin', async () => {
 	const authenticatedApp = Fastify()
 	await authenticatedApp.register(fastifyRequestContext)
 	authenticatedApp.decorateRequest('actor', null)

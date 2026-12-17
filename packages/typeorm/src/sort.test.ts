@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'bun:test'
+import { beforeAll, describe, expect, test } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { hydrate, hydratePartial, invariant, type KeyOf } from '@package/core'
 import { sortArrayWith } from '@package/database'
@@ -43,7 +43,7 @@ describe.each([
 		await database.manager.insert(Author, collection)
 	})
 
-	it('(asc) should return sorted data', async () => {
+	test('(asc) should return sorted data', async () => {
 		const sorts = [Sort.asc('createdAt'), Sort.asc('id')]
 		const expected = sortArrayWith<Author>(collection, sorts)
 		const query = database.manager.createQueryBuilder(Author, 'author')
@@ -52,7 +52,7 @@ describe.each([
 		expect(result).toEqual(expected)
 	})
 
-	it('(desc) should return sorted data', async () => {
+	test('(desc) should return sorted data', async () => {
 		const sorts = [Sort.desc('createdAt'), Sort.asc('id')]
 		const expected = sortArrayWith<Author>(collection, sorts)
 		const query = database.manager.createQueryBuilder(Author, 'author')
@@ -80,7 +80,7 @@ describe('should sort on field containing null values', () => {
 		)
 	})
 
-	it.each<{ direction: SortDirection; expected: Array<null | string> }>([
+	test.each<{ direction: SortDirection; expected: Array<null | string> }>([
 		{
 			direction: SortDirection.ASC,
 			expected: ['a', 'b', 'c', 'd', 'e', 'f', null, null]
@@ -101,7 +101,7 @@ describe('should sort on field containing null values', () => {
 describe('handle nested fields', () => {
 	useDatabaseTransaction(database, 'group')
 
-	it('should sort on nested values', async () => {
+	test('should sort on nested values', async () => {
 		const author = hydrate(Author, {
 			id: randomUUID(),
 			name: 'author-0',
@@ -142,21 +142,21 @@ describe('a Sorter is reusable across calls', () => {
 		await database.manager.insert(Author, collection)
 	})
 
-	it('should apply only the sorts of the current call', async () => {
+	test('should apply only the sorts of the current call', async () => {
 		const sorter = new Sorter(Author, { query: database.manager.createQueryBuilder(Author, 'author') })
 		await sorter.getSortedCollection({ sorts: [Sort.desc('createdAt')] })
 		const result = await sorter.getSortedCollection({ sorts: [Sort.asc('name')] })
 		expect(result).toEqual(sortArrayWith<Author>(collection, [Sort.asc('name'), Sort.asc('id')]))
 	})
 
-	it('should apply only the filters of the current call', async () => {
+	test('should apply only the filters of the current call', async () => {
 		const sorter = new Sorter(Author, { query: database.manager.createQueryBuilder(Author, 'author') })
 		await sorter.getSortedCollection({ filters: [ComparisonFilter.equal('gender', 'female')] })
 		const result = await sorter.getSortedCollection({ filters: [ComparisonFilter.equal('gender', 'male')] })
 		expect(result.map(({ gender }) => gender)).toEqual(['male', 'male'])
 	})
 
-	it('should not modify the query given to the constructor', async () => {
+	test('should not modify the query given to the constructor', async () => {
 		const query = database.manager.createQueryBuilder(Author, 'author')
 		const baseQuery = query.getQuery()
 		await new Sorter(Author, { query }).getSortedCollection({

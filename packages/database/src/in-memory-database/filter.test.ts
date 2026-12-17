@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import { ComparisonFilter, LogicalFilter } from '@package/query-params'
 import { filterArrayWith } from './filter'
 
@@ -49,7 +49,7 @@ const resources: TestItem[] = [
 ]
 
 describe('comparison filters', () => {
-	it('equal filter', () => {
+	test('equal filter', () => {
 		const filters = [ComparisonFilter.equal('age', '25')]
 		const result = filterArrayWith(resources, filters)
 
@@ -72,7 +72,7 @@ describe('comparison filters', () => {
 		])
 	})
 
-	it('not equal filter', () => {
+	test('not equal filter', () => {
 		const filters = [ComparisonFilter.notEqual('age', '25')]
 		const result = filterArrayWith(resources, filters)
 
@@ -80,7 +80,7 @@ describe('comparison filters', () => {
 		expect(result.map((r) => r.name)).toEqual(['Bob', 'Charlie', 'Eve'])
 	})
 
-	it('greater than filter', () => {
+	test('greater than filter', () => {
 		const filters = [ComparisonFilter.greaterThan('age', '30')]
 		const result = filterArrayWith(resources, filters)
 
@@ -88,21 +88,21 @@ describe('comparison filters', () => {
 		expect(result.map((r) => r.name)).toEqual(['Charlie', 'Eve'])
 	})
 
-	it('greater than or equal filter', () => {
+	test('greater than or equal filter', () => {
 		const filters = [ComparisonFilter.greaterThanOrEqual('age', '35')]
 		const result = filterArrayWith(resources, filters)
 
 		expect(result.map((r) => r.name)).toEqual(['Charlie', 'Eve'])
 	})
 
-	it('less than filter', () => {
+	test('less than filter', () => {
 		const filters = [ComparisonFilter.lessThan('age', '30')]
 		const result = filterArrayWith(resources, filters)
 
 		expect(result.map((r) => r.name)).toEqual(['Alice', 'David'])
 	})
 
-	it('less than or equal filter', () => {
+	test('less than or equal filter', () => {
 		const filters = [ComparisonFilter.lessThanOrEqual('age', '30')]
 		const result = filterArrayWith(resources, filters)
 
@@ -110,7 +110,7 @@ describe('comparison filters', () => {
 		expect(result.map((r) => r.name)).toEqual(['Alice', 'Bob', 'David'])
 	})
 
-	it('like filter', () => {
+	test('like filter', () => {
 		const filters = [ComparisonFilter.like('name', '%a%')]
 		const result = filterArrayWith(resources, filters)
 
@@ -118,14 +118,14 @@ describe('comparison filters', () => {
 		expect(result.map((r) => r.name)).toEqual(['Charlie', 'David'])
 	})
 
-	it('not like filter', () => {
+	test('not like filter', () => {
 		const filters = [ComparisonFilter.notLike('name', '%a%')]
 		const result = filterArrayWith(resources, filters)
 
 		expect(result.map((r) => r.name)).toEqual(['Alice', 'Bob', 'Eve'])
 	})
 
-	it('match filter (regex)', () => {
+	test('match filter (regex)', () => {
 		const filters = [ComparisonFilter.match('name', '^[A-C]')]
 		const result = filterArrayWith(resources, filters)
 
@@ -133,7 +133,7 @@ describe('comparison filters', () => {
 		expect(result.map((r) => r.name)).toEqual(['Alice', 'Bob', 'Charlie'])
 	})
 
-	it('insensitive match filter (regex)', () => {
+	test('insensitive match filter (regex)', () => {
 		const filters = [ComparisonFilter.insensitiveMatch('name', '^alice$')]
 		const result = filterArrayWith(resources, filters)
 
@@ -141,7 +141,7 @@ describe('comparison filters', () => {
 		expect(result[0]).toHaveProperty('name', 'Alice')
 	})
 
-	it('in filter', () => {
+	test('in filter', () => {
 		const filters = [ComparisonFilter.in('city', ['Paris', 'Berlin'])]
 		const result = filterArrayWith(resources, filters)
 
@@ -149,7 +149,7 @@ describe('comparison filters', () => {
 		expect(result.map((r) => r.name)).toEqual(['Alice', 'Charlie', 'David'])
 	})
 
-	it('not in filter', () => {
+	test('not in filter', () => {
 		const filters = [ComparisonFilter.notIn('city', ['Paris', 'Berlin'])]
 		const result = filterArrayWith(resources, filters)
 
@@ -157,7 +157,7 @@ describe('comparison filters', () => {
 		expect(result.map((r) => r.name)).toEqual(['Bob', 'Eve'])
 	})
 
-	it('null filter', () => {
+	test('null filter', () => {
 		const filters = [ComparisonFilter.null('city')]
 		const result = filterArrayWith(resources, filters)
 
@@ -166,7 +166,7 @@ describe('comparison filters', () => {
 		expect(result[0]).toHaveProperty('name', 'Eve')
 	})
 
-	it('not null filter', () => {
+	test('not null filter', () => {
 		const filters = [ComparisonFilter.notNull('city')]
 		const result = filterArrayWith(resources, filters)
 
@@ -176,7 +176,7 @@ describe('comparison filters', () => {
 })
 
 describe('logical filters', () => {
-	it('multiple filters with AND', () => {
+	test('multiple filters with AND', () => {
 		const filters = [ComparisonFilter.equal('city', 'Paris'), ComparisonFilter.greaterThan('age', '25')]
 		const result = filterArrayWith(resources, filters)
 
@@ -184,7 +184,7 @@ describe('logical filters', () => {
 		expect(result[0]).toHaveProperty('name', 'Charlie')
 	})
 
-	it('logical OR filter', () => {
+	test('logical OR filter', () => {
 		const filters = [
 			LogicalFilter.or([ComparisonFilter.equal('city', 'Paris'), ComparisonFilter.equal('city', 'Berlin')])
 		]
@@ -194,7 +194,7 @@ describe('logical filters', () => {
 		expect(result.map((r) => r.name)).toEqual(['Alice', 'Charlie', 'David'])
 	})
 
-	it('logical AND filter', () => {
+	test('logical AND filter', () => {
 		const filters = [
 			LogicalFilter.and([ComparisonFilter.equal('city', 'Paris'), ComparisonFilter.greaterThan('age', '25')])
 		]
@@ -204,7 +204,7 @@ describe('logical filters', () => {
 		expect(result[0]).toHaveProperty('name', 'Charlie')
 	})
 
-	it('nested logical filters with unique values', () => {
+	test('nested logical filters with unique values', () => {
 		const result = filterArrayWith(
 			[
 				{
@@ -243,7 +243,7 @@ describe('logical filters', () => {
 		])
 	})
 
-	it('nested logical filters with non unique values', () => {
+	test('nested logical filters with non unique values', () => {
 		const result = filterArrayWith(
 			[
 				{
@@ -279,7 +279,7 @@ describe('logical filters', () => {
 	})
 })
 
-it('empty filters returns all items', () => {
+test('empty filters returns all items', () => {
 	const result = filterArrayWith(resources, [])
 
 	expect(result).toHaveLength(5)
@@ -294,23 +294,23 @@ describe('typed comparisons', () => {
 	const ids = (filter: Parameters<typeof filterArrayWith<(typeof items)[number]>>[1][number]) =>
 		filterArrayWith(items, [filter]).map(({ id }) => id)
 
-	it('compares numbers as numbers', () => {
+	test('compares numbers as numbers', () => {
 		expect(ids(ComparisonFilter.greaterThan('age', '9'))).toEqual(['2'])
 	})
 
-	it('matches a number in a list', () => {
+	test('matches a number in a list', () => {
 		expect(ids(ComparisonFilter.in('age', ['10']))).toEqual(['2'])
 	})
 
-	it('compares dates as timestamps', () => {
+	test('compares dates as timestamps', () => {
 		expect(ids(ComparisonFilter.lessThan('createdAt', '2020-01-02'))).toEqual(['1'])
 	})
 
-	it('matches a date written without milliseconds', () => {
+	test('matches a date written without milliseconds', () => {
 		expect(ids(ComparisonFilter.equal('createdAt', '2020-01-01T00:00:00Z'))).toEqual(['1'])
 	})
 
-	it('matches nothing when the filter value cannot be parsed as the item type', () => {
+	test('matches nothing when the filter value cannot be parsed as the item type', () => {
 		expect(ids(ComparisonFilter.lessThan('age', 'abc'))).toEqual([])
 	})
 })
@@ -322,11 +322,11 @@ describe('boolean values', () => {
 		{ id: '3', active: null }
 	]
 
-	it('notNull keeps true and false', () => {
+	test('notNull keeps true and false', () => {
 		expect(filterArrayWith(items, [ComparisonFilter.notNull('active')]).map(({ id }) => id)).toEqual(['1', '2'])
 	})
 
-	it.each([
+	test.each([
 		['true', ['1']],
 		['false', ['2']]
 	])('equal matches %p', (value, expected) => {
@@ -339,7 +339,7 @@ describe('like patterns', () => {
 	const names = (pattern: string) =>
 		filterArrayWith(items, [ComparisonFilter.like('name', pattern)]).map(({ name }) => name)
 
-	it.each([
+	test.each([
 		['a', ['a']],
 		['a%', ['a', 'ab']],
 		['%a', ['a', 'ba']],
