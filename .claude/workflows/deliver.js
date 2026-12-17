@@ -126,7 +126,7 @@ product decision you cannot take, set problem and run \`${cleanUp(wt)}\`, from t
 	return { layers }
 }
 
-function submit(layers) {
+function submit(layers, index) {
 	const stacked = layers.length > 1
 	const wt = `.claude/worktrees/submit-${layers[0].issue}`
 	return agent(
@@ -139,7 +139,7 @@ Start every command with \`cd ${wt} &&\`, except the first one: \`git fetch orig
 		} On each pull request: assign \`@me\`, add the labels of its issue, and check that the body starts with \`Closes #<issue>\` and \
 explains why, ending with "🤖 Generated with [Claude Code](https://claude.com/claude-code)". End with \`${cleanUp(wt)}\` in the same \
 command as your last \`gh\` call, and also when you set problem.`,
-		{ phase: 'Submit', label: `submit:${layers[0].branch}`, schema: SUBMITTED },
+		{ phase: 'Submit', label: stacked ? `submit:stack-${index + 1}` : `submit:#${layers[0].issue}`, schema: SUBMITTED },
 	)
 }
 
@@ -147,9 +147,9 @@ command as your last \`gh\` call, and also when you set problem.`,
 const results = await pipeline(
 	stacks,
 	(issues, _, index) => implementStack(issues, index),
-	async ({ error, layers }) => {
+	async ({ error, layers }, _, index) => {
 		if (error) return { error }
-		const submitted = await submit(layers)
+		const submitted = await submit(layers, index)
 		if (!submitted || submitted.problem) return { error: submitted?.problem || 'the submit agent did not return' }
 		return { prs: submitted.prs }
 	},
