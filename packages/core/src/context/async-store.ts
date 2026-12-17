@@ -77,7 +77,10 @@ export abstract class AsyncStore<TValues> {
 	protected abstract applyDefaults(values?: Partial<TValues>): TValues
 }
 
-export class AsyncStoreManager<TValues> {
+/**
+ * Open and close the scope of an `AsyncStore`, without access to its values.
+ */
+export class AsyncStoreScope<TValues> {
 	readonly store: AsyncStore<TValues>
 
 	constructor(store: AsyncStore<TValues>) {

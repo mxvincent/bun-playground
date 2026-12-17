@@ -14,9 +14,9 @@ export const DEFAULT_SECRET_STORE: ExternalSecretSpecSecretStoreRef = {
 }
 
 /**
- * Helpers used to transform secret values
+ * Template function applied to a secret value
  */
-export type SecretValueTransformHelper = 'toString'
+export type SecretValueTransform = 'toString'
 
 export class ExternalSecretRef {
 	readonly externalSecretName: string
@@ -47,7 +47,7 @@ export class ExternalSecretRef {
 	/**
 	 * Generate a placeholder to replace external secret reference in the template
 	 */
-	placeholder(transform: SecretValueTransformHelper = 'toString') {
+	placeholder(transform: SecretValueTransform = 'toString') {
 		return `{{ .${this.key} | ${transform} }}`
 	}
 
