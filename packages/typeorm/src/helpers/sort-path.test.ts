@@ -9,27 +9,27 @@ beforeEach(() => {
 })
 
 describe('set default sort', () => {
-	test('should set map entry', () => {
+	test('sets the map entry', () => {
 		setDefaultSort(Author, [Sort.desc('createdAt')])
 		expect(defaultSort.get(Author)).toEqual([Sort.desc('createdAt')])
 	})
 })
 
 describe('get default sort', () => {
-	test('should return custom sort options', () => {
+	test('returns the custom sort options', () => {
 		defaultSort.set(Author, [Sort.desc('createdAt')])
 		expect(getDefaultSort(Author)).toEqual([Sort.desc('createdAt')])
 	})
-	test('should return empty array as default', () => {
+	test('returns an empty array by default', () => {
 		expect(getDefaultSort(Author)).toEqual([])
 	})
 })
 
 describe('getAliasedPath()', () => {
-	test('should add the alias at the beginning when path only contains a field', async () => {
+	test('adds the alias at the beginning when path only contains a field', async () => {
 		expect(getAliasedPath('test', 'alias')).toBe('alias.test')
 	})
-	test('should not add alias when path contains nested fields', async () => {
+	test('does not add the alias when path contains nested fields', async () => {
 		expect(getAliasedPath('other.test', 'alias')).toBe('other.test')
 	})
 })
@@ -40,7 +40,7 @@ describe('mergePrimaryKeySorts()', () => {
 		name: string
 	}
 
-	test('should fail when `primaryKeyColumns` array is empty', () => {
+	test('fails when `primaryKeyColumns` array is empty', () => {
 		const sorts: Sort<KeyOf<Pet>>[] = []
 		expect(() => mergePrimaryKeySorts(sorts, [] as never)).toThrow(
 			expect.objectContaining({
@@ -50,17 +50,17 @@ describe('mergePrimaryKeySorts()', () => {
 		)
 	})
 
-	test('should append primary key sort', async () => {
+	test('appends the primary key sort', async () => {
 		const sorts: Sort<KeyOf<Pet>>[] = []
 		expect(mergePrimaryKeySorts(sorts, ['id'])).toStrictEqual([Sort.asc('id')])
 	})
 
-	test('should not override primary key sort', async () => {
+	test('does not override the primary key sort', async () => {
 		const sorts: Sort<KeyOf<Pet>>[] = [Sort.asc('id')]
 		expect(mergePrimaryKeySorts(sorts, ['id'])).toStrictEqual([Sort.asc('id')])
 	})
 
-	test('should not mutation sorts argument', async () => {
+	test('does not mutate the sorts argument', async () => {
 		const sorts: Sort<KeyOf<Pet>>[] = []
 		mergePrimaryKeySorts(sorts, ['id'])
 		expect(sorts).toEqual([])

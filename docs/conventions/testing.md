@@ -47,6 +47,9 @@ bun test packages/core/src/auth/jwt.test.ts # one file
   test('rejects a cursor pointing at a deleted row', () => { /* … */ })
   ```
   ❌ `test('should return null')`, `test('works')`, `test('test create')`
+
+  The Biome plugin `biome-plugins/no-should-test-name.grit` reports a `test` or `describe` name,
+  `.each` and the other modifiers included, that starts with `should`.
 - Nesting SHOULD stay at two `describe` levels: subject, then method or scenario group.
 - A test SHOULD assert one behaviour. A test asserting five unrelated things is five tests.
 

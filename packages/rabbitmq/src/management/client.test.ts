@@ -146,7 +146,7 @@ afterAll(() => {
 // })
 
 describe('listQueues', () => {
-	test('should list the queues of the configured vhost', async () => {
+	test('lists the queues of the configured vhost', async () => {
 		const queues = await management.listQueues()
 
 		expect(queues).toEqual(Object.values(fakeQueues))
@@ -154,7 +154,7 @@ describe('listQueues', () => {
 })
 
 describe('diffQueueBindings', () => {
-	test('should make diff between queue bindings and given configuration', async () => {
+	test('diffs the queue bindings against the given configuration', async () => {
 		const diff = await management.diffQueueBindings({
 			name: 'test-queue',
 			bindings: [

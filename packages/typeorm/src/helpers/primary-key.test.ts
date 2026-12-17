@@ -9,11 +9,11 @@ beforeEach(() => {
 })
 
 describe('set sortable paths', () => {
-	test('should set map entry', () => {
+	test('sets the map entry', () => {
 		setPrimaryKeyColumns(Author, ['id'])
 		expect(primaryKeys.get(Author)).toEqual(['id'])
 	})
-	test('should throw an error without column', () => {
+	test('throws an error without a column', () => {
 		expect(() => setPrimaryKeyColumns(Author, [])).toThrow(
 			expect.objectContaining({
 				constructor: TypeormInvalidPrimaryKeyError,
@@ -25,11 +25,11 @@ describe('set sortable paths', () => {
 })
 
 describe('get primary key', () => {
-	test('should return primary key', () => {
+	test('returns the primary key', () => {
 		primaryKeys.set(Author, ['id'])
 		expect(getPrimaryKeyColumns(Author)).toEqual(['id'])
 	})
-	test('should throw an error if key is not configured', () => {
+	test('throws an error if the key is not configured', () => {
 		expect(() => getPrimaryKeyColumns(Author)).toThrow(
 			expect.objectContaining({
 				constructor: TypeormPrimaryKeyNotConfiguredError,

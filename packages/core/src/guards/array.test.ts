@@ -2,11 +2,11 @@ import { expect, test } from 'bun:test'
 import { AssertionError } from 'node:assert'
 import { assertArray, isArray } from './array'
 
-test('should return true', () => {
+test('returns true for an array', () => {
 	expect(isArray([])).toBe(true)
 })
 
-test.each([undefined, null, false, '123', 123, { k: 'v' }])('should return false', (value) => {
+test.each([undefined, null, false, '123', 123, { k: 'v' }])('returns false for %p', (value) => {
 	expect(isArray(value)).toBe(false)
 })
 

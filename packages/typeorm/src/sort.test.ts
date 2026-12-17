@@ -62,7 +62,7 @@ describe.each([
 	})
 })
 
-describe('should sort on field containing null values', () => {
+describe('sorts on a field that contains null values', () => {
 	useDatabaseTransaction(database, 'group')
 
 	beforeAll(async () => {
@@ -101,7 +101,7 @@ describe('should sort on field containing null values', () => {
 describe('handle nested fields', () => {
 	useDatabaseTransaction(database, 'group')
 
-	test('should sort on nested values', async () => {
+	test('sorts on nested values', async () => {
 		const author = hydrate(Author, {
 			id: randomUUID(),
 			name: 'author-0',
@@ -142,21 +142,21 @@ describe('a Sorter is reusable across calls', () => {
 		await database.manager.insert(Author, collection)
 	})
 
-	test('should apply only the sorts of the current call', async () => {
+	test('applies only the sorts of the current call', async () => {
 		const sorter = new Sorter(Author, { query: database.manager.createQueryBuilder(Author, 'author') })
 		await sorter.getSortedCollection({ sorts: [Sort.desc('createdAt')] })
 		const result = await sorter.getSortedCollection({ sorts: [Sort.asc('name')] })
 		expect(result).toEqual(sortArrayWith<Author>(collection, [Sort.asc('name'), Sort.asc('id')]))
 	})
 
-	test('should apply only the filters of the current call', async () => {
+	test('applies only the filters of the current call', async () => {
 		const sorter = new Sorter(Author, { query: database.manager.createQueryBuilder(Author, 'author') })
 		await sorter.getSortedCollection({ filters: [ComparisonFilter.equal('gender', 'female')] })
 		const result = await sorter.getSortedCollection({ filters: [ComparisonFilter.equal('gender', 'male')] })
 		expect(result.map(({ gender }) => gender)).toEqual(['male', 'male'])
 	})
 
-	test('should not modify the query given to the constructor', async () => {
+	test('does not modify the query given to the constructor', async () => {
 		const query = database.manager.createQueryBuilder(Author, 'author')
 		const baseQuery = query.getQuery()
 		await new Sorter(Author, { query }).getSortedCollection({

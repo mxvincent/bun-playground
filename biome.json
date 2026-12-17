@@ -298,7 +298,7 @@
 		},
 		{
 			"includes": ["**/*.test.ts", "**/test-helpers/**"],
-			"plugins": ["./biome-plugins/no-it.grit"]
+			"plugins": ["./biome-plugins/no-it.grit", "./biome-plugins/no-should-test-name.grit"]
 		}
 	],
 	"plugins": [

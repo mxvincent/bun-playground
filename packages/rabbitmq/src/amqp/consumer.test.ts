@@ -76,7 +76,7 @@ beforeEach(() => {
 })
 
 describe('Consumer.start()', () => {
-	test('should start consumer', async () => {
+	test('starts the consumer', async () => {
 		await consumer.start()
 
 		expect(mockClient.createChannel).toHaveBeenCalledWith({ name: queue })
@@ -102,7 +102,7 @@ describe('Consumer.start()', () => {
 		)
 	})
 
-	test('should not start if already started', async () => {
+	test('does not start if already started', async () => {
 		await consumer.start()
 		await consumer.start()
 
@@ -115,7 +115,7 @@ describe('Consumer.start()', () => {
 })
 
 describe('Consumer.setConcurrency()', () => {
-	test('should update prefetch count and restart subscription', async () => {
+	test('updates the prefetch count and restarts the subscription', async () => {
 		await consumer.start()
 		clearAllMocks()
 
@@ -132,14 +132,14 @@ describe('Consumer.setConcurrency()', () => {
 })
 
 describe('Consumer.stop()', () => {
-	test('should cancel subscription if running', async () => {
+	test('cancels the subscription if running', async () => {
 		await consumer.start()
 		await consumer.stop()
 
 		expect(mockChannel.cancel).toHaveBeenCalledWith('amq.ctag-test')
 	})
 
-	test('should do nothing if not running', async () => {
+	test('does nothing if not running', async () => {
 		await consumer.stop()
 
 		expect(mockChannel.cancel).not.toHaveBeenCalled()
@@ -151,7 +151,7 @@ describe('Consumer.consumeMessage()', () => {
 		await consumer.start()
 	})
 
-	test('should process valid message successfully', async () => {
+	test('processes a valid message', async () => {
 		const content = createMeasureMessageContent()
 		const message = createFakeMessage(jsonToBuffer(content))
 
@@ -174,7 +174,7 @@ describe('Consumer.consumeMessage()', () => {
 		)
 	})
 
-	test('should ignore null messages', async () => {
+	test('ignores null messages', async () => {
 		await sendMessage(null)
 
 		expect(handler).not.toHaveBeenCalled()

@@ -28,20 +28,20 @@ const columnMapping: ColumnMapping<TestKey> = {
 }
 
 describe('isMappedColumn()', () => {
-	test('should return true for a mapped column', () => {
+	test('returns true for a mapped column', () => {
 		expect(isMappedColumn(Sort.asc('id'), columnMapping)).toBe(true)
 	})
-	test('should return false for an unmapped column', () => {
+	test('returns false for an unmapped column', () => {
 		expect(isMappedColumn(Sort.asc('unknown'), columnMapping)).toBe(false)
 	})
 })
 
 describe('validateSort()', () => {
-	test('should return the sort when path is mapped', () => {
+	test('returns the sort when path is mapped', () => {
 		const sort = Sort.asc('id')
 		expect(validateSort(sort, columnMapping)).toBe(sort)
 	})
-	test('should throw when path is not mapped', () => {
+	test('throws when path is not mapped', () => {
 		expect(() => validateSort(Sort.asc('unknown'), columnMapping)).toThrow(
 			expect.objectContaining({
 				constructor: QueryStringParameterValidationError,
@@ -53,11 +53,11 @@ describe('validateSort()', () => {
 })
 
 describe('validateSorts()', () => {
-	test('should return sorts when all paths are mapped', () => {
+	test('returns the sorts when all paths are mapped', () => {
 		const sorts = [Sort.asc('id'), Sort.desc('name')]
 		expect(validateSorts(sorts, columnMapping)).toEqual(sorts)
 	})
-	test('should throw when any path is not mapped', () => {
+	test('throws when any path is not mapped', () => {
 		const sorts = [Sort.asc('id'), Sort.asc('unknown')]
 		expect(() => validateSorts(sorts, columnMapping)).toThrow(
 			expect.objectContaining({
@@ -67,7 +67,7 @@ describe('validateSorts()', () => {
 			})
 		)
 	})
-	test('should collect all invalid sorts before throwing', () => {
+	test('collects all invalid sorts before throwing', () => {
 		const sorts = [Sort.asc('unknown'), Sort.desc('invalid')]
 		expect(() => validateSorts(sorts, columnMapping)).toThrow(
 			expect.objectContaining({
@@ -145,10 +145,10 @@ describe('transformFilter()', () => {
 })
 
 describe('transformFilters()', () => {
-	test('should return empty array for undefined filters', () => {
+	test('returns an empty array for undefined filters', () => {
 		expect(transformFilters(undefined, columnMapping)).toEqual([])
 	})
-	test('should transform multiple filters', () => {
+	test('transforms multiple filters', () => {
 		const filters = [ComparisonFilter.equal('name', 'a'), ComparisonFilter.greaterThan('age', '10')]
 		const result = transformFilters(filters, columnMapping)
 		expect(result).toHaveLength(2)
@@ -156,7 +156,7 @@ describe('transformFilters()', () => {
 })
 
 describe('parseAndValidateQueryParameters()', () => {
-	test('should parse and validate with default options', () => {
+	test('parses and validates with default options', () => {
 		const result = parseAndValidateQueryParameters(
 			{},
 			{
@@ -170,7 +170,7 @@ describe('parseAndValidateQueryParameters()', () => {
 		expect(result.sorts).toEqual([Sort.asc('id')])
 	})
 
-	test('should use custom pagination size', () => {
+	test('uses a custom pagination size', () => {
 		const result = parseAndValidateQueryParameters(
 			{ size: 25 },
 			{
@@ -182,7 +182,7 @@ describe('parseAndValidateQueryParameters()', () => {
 		expect(result.pagination.size).toBe(25)
 	})
 
-	test('should parse cursor from after parameter', () => {
+	test('parses the cursor from the after parameter', () => {
 		const result = parseAndValidateQueryParameters(
 			{ after: 'cursor-value' },
 			{
@@ -194,7 +194,7 @@ describe('parseAndValidateQueryParameters()', () => {
 		expect(result.pagination.cursor).toBe('cursor-value')
 	})
 
-	test('should throw for invalid sort paths', () => {
+	test('throws for invalid sort paths', () => {
 		expect(() =>
 			parseAndValidateQueryParameters(
 				{ sorts: 'asc(unknown)' },
@@ -213,7 +213,7 @@ describe('parseAndValidateQueryParameters()', () => {
 		)
 	})
 
-	test('should throw for invalid filter paths', () => {
+	test('throws for invalid filter paths', () => {
 		expect(() =>
 			parseAndValidateQueryParameters(
 				{ filters: 'equal(unknown,dmFsdWU)' },

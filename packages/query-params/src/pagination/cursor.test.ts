@@ -12,7 +12,7 @@ describe('PaginationCursorTransformer', () => {
 	}
 
 	describe('encode()', () => {
-		test('should encode cursor as base64 JSON by default', () => {
+		test('encodes the cursor as base64 JSON by default', () => {
 			const transformer = new PaginationCursorTransformer(['id', 'createdAt'])
 			const cursor = transformer.encode(author)
 			const decoded = JSON.parse(atob(cursor))
@@ -22,7 +22,7 @@ describe('PaginationCursorTransformer', () => {
 			})
 		})
 
-		test('should encode null values', () => {
+		test('encodes null values', () => {
 			const entity = { id: '0000', optional: null }
 			const transformer = new PaginationCursorTransformer(['id', 'optional'])
 			const cursor = transformer.encode(entity)
@@ -30,14 +30,14 @@ describe('PaginationCursorTransformer', () => {
 			expect(decoded).toEqual({ id: '0000', optional: null })
 		})
 
-		test('should encode numeric values as numbers', () => {
+		test('encodes numeric values as numbers', () => {
 			const transformer = new PaginationCursorTransformer(['id', 'age'])
 			const cursor = transformer.encode(author)
 			const decoded = JSON.parse(atob(cursor))
 			expect(decoded).toEqual({ age: 20, id: '0000' })
 		})
 
-		test('should use custom encoder', () => {
+		test('uses a custom encoder', () => {
 			const encoder = (value: string) => value
 			const transformer = new PaginationCursorTransformer(['id', 'createdAt'], { encoder })
 			const cursor = transformer.encode(author)
@@ -49,7 +49,7 @@ describe('PaginationCursorTransformer', () => {
 	})
 
 	describe('decode()', () => {
-		test('should decode base64 JSON cursor by default', () => {
+		test('decodes a base64 JSON cursor by default', () => {
 			const transformer = new PaginationCursorTransformer(['id', 'createdAt'])
 			const cursor = base64Encode(JSON.stringify({ createdAt: '2020-01-01T00:00:00.000Z', id: '0000' }))
 			const decoded = transformer.decode(cursor)
@@ -59,21 +59,21 @@ describe('PaginationCursorTransformer', () => {
 			})
 		})
 
-		test('should decode null values', () => {
+		test('decodes null values', () => {
 			const transformer = new PaginationCursorTransformer(['id', 'optional'])
 			const cursor = base64Encode(JSON.stringify({ id: '0000', optional: null }))
 			const decoded = transformer.decode(cursor)
 			expect(decoded).toEqual({ id: '0000', optional: null })
 		})
 
-		test('should coerce numeric values to strings', () => {
+		test('coerces numeric values to strings', () => {
 			const transformer = new PaginationCursorTransformer(['id', 'age'])
 			const cursor = base64Encode(JSON.stringify({ age: 20, id: '0000' }))
 			const decoded = transformer.decode(cursor)
 			expect(decoded).toEqual({ age: '20', id: '0000' })
 		})
 
-		test('should use custom decoder', () => {
+		test('uses a custom decoder', () => {
 			const decoder = (value: string) => value
 			const transformer = new PaginationCursorTransformer(['id', 'createdAt'], { decoder })
 			const decoded = transformer.decode('{"createdAt":"2020-01-01T00:00:00.000Z","id":"0000"}')
@@ -85,7 +85,7 @@ describe('PaginationCursorTransformer', () => {
 	})
 
 	describe('encode/decode roundtrip', () => {
-		test('should roundtrip with string and date values', () => {
+		test('round-trips string and date values', () => {
 			const transformer = new PaginationCursorTransformer(['id', 'createdAt'])
 			const cursor = transformer.encode(author)
 			const decoded = transformer.decode(cursor)
@@ -95,7 +95,7 @@ describe('PaginationCursorTransformer', () => {
 			})
 		})
 
-		test('should roundtrip with null values', () => {
+		test('round-trips null values', () => {
 			const entity = { id: '0000', optional: null }
 			const transformer = new PaginationCursorTransformer(['id', 'optional'])
 			const cursor = transformer.encode(entity)
@@ -103,7 +103,7 @@ describe('PaginationCursorTransformer', () => {
 			expect(decoded).toEqual({ id: '0000', optional: null })
 		})
 
-		test('should handle values containing commas and special characters', () => {
+		test('handles values containing commas and special characters', () => {
 			const entity = { id: 'hello,world', name: 'foo,bar,baz' }
 			const transformer = new PaginationCursorTransformer(['id', 'name'])
 			const cursor = transformer.encode(entity)
