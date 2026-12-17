@@ -1,5 +1,5 @@
 import { Deployment } from 'cdk8s-plus-37'
-import type { ComponentContext } from '../../helpers/context'
+import type { ComponentContext } from '#helpers/context'
 import { WorkloadComponent, type WorkloadComponentOptions, type WorkloadSettings } from '../workload-component'
 
 export interface DaemonOptions extends WorkloadComponentOptions {

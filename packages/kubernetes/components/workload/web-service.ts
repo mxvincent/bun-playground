@@ -1,7 +1,7 @@
 import { Deployment, Ingress, IngressBackend, Secret } from 'cdk8s-plus-37'
-import type { ComponentContext } from '../../helpers/context'
-import { CertManagerAnnotation } from '../../plugins/cert-manager'
-import { type IngressAnnotations, type IngressConfig, NginxIngressAnnotation } from '../../plugins/ingress'
+import type { ComponentContext } from '#helpers/context'
+import { CertManagerAnnotation } from '#plugins/cert-manager'
+import { type IngressAnnotations, type IngressConfig, NginxIngressAnnotation } from '#plugins/ingress'
 import { WorkloadComponent, type WorkloadComponentOptions, type WorkloadSettings } from '../workload-component'
 
 export interface WebServiceOptions extends WorkloadComponentOptions {

@@ -4,9 +4,9 @@ import {
 	ExternalSecretSpecDataRemoteRefConversionStrategy,
 	ExternalSecretSpecDataRemoteRefDecodingStrategy,
 	ExternalSecretSpecTargetCreationPolicy
-} from '../../crds/external-secrets.io'
-import type { Context } from '../../helpers/context'
-import { EXTERNAL_SECRET_REFRESH_INTERVAL, type ExternalSecret } from '../../plugins/external-secret'
+} from '#crds/external-secrets.io'
+import type { Context } from '#helpers/context'
+import { EXTERNAL_SECRET_REFRESH_INTERVAL, type ExternalSecret } from '#plugins/external-secret'
 
 /**
  * Registry the images of a namespace are pulled from

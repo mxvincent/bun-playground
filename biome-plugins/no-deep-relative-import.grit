@@ -1,0 +1,21 @@
+// workspace-structure.md: a relative import climbs one level at most. Beyond `../`, use the `#` alias.
+// The source is read from the text of the node: a static import or export, a dynamic `import()` or an import type.
+language js
+
+or {
+	JsModuleSource() as $source where {
+		$source <: r"['\"](?:\./)*\.\./\.\.(?:/.*)?['\"]"
+	},
+	JsImportCallExpression() as $source where {
+		$source <: r"(?s)import\s*\(\s*['\"`](?:\./)*\.\./\.\.(?:/.*?)?['\"`].*"
+	},
+	TsImportType() as $source where {
+		$source <: r"(?s)(?:typeof\s+)?import\s*\(\s*['\"](?:\./)*\.\./\.\.(?:/.*?)?['\"].*"
+	}
+} where {
+	register_diagnostic(
+		span = $source,
+		message = "A relative import MUST NOT climb more than one level: use the # alias. See docs/conventions/workspace-structure.md#imports.",
+		severity = "error"
+	)
+}

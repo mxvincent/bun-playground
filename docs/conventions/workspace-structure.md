@@ -192,6 +192,21 @@ than `baseUrl` and `paths`.
 - `#*` maps to `./src/*` and MUST be declared by any workspace deep enough to need it. Packages
   organised as a flat set of concerns SHOULD use relative imports instead and declare only
   `#test-helpers/*`.
+- `#*` goes in `paths` only in a workspace whose source no other workspace compiles, such as an
+  application. A package or a domain is compiled from its source by the workspaces that import it
+  (its `exports` point to `.ts` files), so it MUST declare `#*` in the `imports` field of its
+  `package.json`, not in `paths`: `"./src/*.ts"` when it has a `src/`, `"./*.ts"` when it has none,
+  as `@package/kubernetes` does:
+  ```json
+  {
+  	"imports": {
+  		"#*": "./*.ts"
+  	}
+  }
+  ```
+  `tsc` applies the `paths` of the workspace it compiles to the whole program, so a workspace that
+  compiles the source of this package would resolve its alias against its own `src/`. TypeScript
+  and Bun resolve the `imports` field per package.
 - The root `tsconfig.json` enables `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`,
   `noFallthroughCasesInSwitch` and `verbatimModuleSyntax`. These MUST NOT be relaxed per workspace.
 
@@ -216,7 +231,9 @@ Three forms, in this order of preference:
    import type { Organization } from '../schemas/organization'
    ```
 
-A relative import MUST NOT climb more than one level (`../`). Beyond that, use the `#` alias.
+A relative import MUST NOT climb more than one level (`../`). Beyond that, use the `#` alias. The
+Biome plugin `biome-plugins/no-deep-relative-import.grit` reports a static import or export, a
+dynamic `import()` and an import type whose source climbs two levels or more.
 
 Import order and grouping are handled by Biome's `organizeImports` assist. Do not hand-sort.
 
