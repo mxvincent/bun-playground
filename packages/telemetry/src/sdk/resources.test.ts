@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { TelemetryConfig } from './config/schemas'
+import type { TelemetryConfig } from '../config/schemas'
 import { getResource, getResourceDetectors } from './resources'
 
 const config = (container: boolean): TelemetryConfig => ({

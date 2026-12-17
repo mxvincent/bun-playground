@@ -1,7 +1,7 @@
 import { diag } from '@opentelemetry/api'
-import { getTelemetryConfig } from './config/config'
-import { isTelemetryEnabled } from './config/values'
-import { initializeTelemetrySdk } from './sdk/sdk'
+import { getTelemetryConfig } from '../config/config'
+import { isTelemetryEnabled } from '../config/values'
+import { initializeTelemetrySdk } from './sdk'
 
 if (isTelemetryEnabled) {
 	initializeTelemetrySdk(getTelemetryConfig())
