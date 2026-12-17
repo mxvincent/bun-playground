@@ -1,5 +1,24 @@
 # @application/account
 
+## 0.1.4
+
+### Patch Changes
+
+- [#470](https://github.com/mxvincent/bun-playground/pull/470) [`e60127f`](https://github.com/mxvincent/bun-playground/commit/e60127ff080b140bb8b2e5879ade5e7393fa2734) Thanks [@mxvincent](https://github.com/mxvincent)! - The Docker image runs on Bun 1.4.5 instead of 1.3.9.
+
+- [#471](https://github.com/mxvincent/bun-playground/pull/471) [`f14f448`](https://github.com/mxvincent/bun-playground/commit/f14f448749c451bdc05a4efb550ac8a1abaaa9e4) Thanks [@mxvincent](https://github.com/mxvincent)! - The `db:truncate` command reports the deleted content through the logger instead of the console.
+
+- [#474](https://github.com/mxvincent/bun-playground/pull/474) [`ca03fde`](https://github.com/mxvincent/bun-playground/commit/ca03fdebcaf6756948f398de71647322f149338d) Thanks [@mxvincent](https://github.com/mxvincent)! - Replace the relative imports that climbed two levels or more with the `#` alias. `@package/kubernetes` declares `#*` in the `imports` field of its `package.json`, so a consumer resolves the alias without its own `paths`. Behavior does not change.
+- Updated dependencies [[`e09a958`](https://github.com/mxvincent/bun-playground/commit/e09a9588d69815772baa9809dd49ce27ecf51542), [`f14f448`](https://github.com/mxvincent/bun-playground/commit/f14f448749c451bdc05a4efb550ac8a1abaaa9e4), [`2112769`](https://github.com/mxvincent/bun-playground/commit/21127691d68c52b7a1b6a301826c67b3ee8afd13), [`e60127f`](https://github.com/mxvincent/bun-playground/commit/e60127ff080b140bb8b2e5879ade5e7393fa2734), [`418e825`](https://github.com/mxvincent/bun-playground/commit/418e825d171117e06e015af39e19d5e200077d50), [`552139c`](https://github.com/mxvincent/bun-playground/commit/552139c900422d250937547818b37815884557e4), [`d574932`](https://github.com/mxvincent/bun-playground/commit/d574932832ed89956c524f112c237cdb0aa3df06), [`f14f448`](https://github.com/mxvincent/bun-playground/commit/f14f448749c451bdc05a4efb550ac8a1abaaa9e4), [`85d13cb`](https://github.com/mxvincent/bun-playground/commit/85d13cb04cad8f3d61c53920f71f2b3efbe13bff)]:
+  - @package/core@0.4.0
+  - @package/database@0.4.1
+  - @package/fastify-plugins@2.0.2
+  - @package/telemetry@0.2.2
+  - @package/drizzle@0.3.1
+  - @package/json-schema@0.2.2
+  - @package/query-params@0.2.1
+  - @package/query-params-serializer@2.0.1
+
 ## 0.1.3
 
 ### Patch Changes

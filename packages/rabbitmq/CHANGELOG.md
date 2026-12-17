@@ -1,5 +1,15 @@
 # @package/rabbitmq
 
+## 0.3.1
+
+### Patch Changes
+
+- [#487](https://github.com/mxvincent/bun-playground/pull/487) [`486895f`](https://github.com/mxvincent/bun-playground/commit/486895f08509c9b5f859dce6b601f14630796755) Thanks [@mxvincent](https://github.com/mxvincent)! - Organize the source files by concern (`amqp`, `config`, `errors`, `management`, `topology`). The exported symbols do not change.
+- Updated dependencies [[`e09a958`](https://github.com/mxvincent/bun-playground/commit/e09a9588d69815772baa9809dd49ce27ecf51542), [`f14f448`](https://github.com/mxvincent/bun-playground/commit/f14f448749c451bdc05a4efb550ac8a1abaaa9e4), [`2112769`](https://github.com/mxvincent/bun-playground/commit/21127691d68c52b7a1b6a301826c67b3ee8afd13), [`e60127f`](https://github.com/mxvincent/bun-playground/commit/e60127ff080b140bb8b2e5879ade5e7393fa2734), [`f14f448`](https://github.com/mxvincent/bun-playground/commit/f14f448749c451bdc05a4efb550ac8a1abaaa9e4), [`85d13cb`](https://github.com/mxvincent/bun-playground/commit/85d13cb04cad8f3d61c53920f71f2b3efbe13bff)]:
+  - @package/core@0.4.0
+  - @package/telemetry@0.2.2
+  - @package/json-schema@0.2.2
+
 ## 0.3.0
 
 ### Minor Changes

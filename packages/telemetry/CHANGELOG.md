@@ -1,5 +1,16 @@
 # @package/telemetry
 
+## 0.2.2
+
+### Patch Changes
+
+- [#471](https://github.com/mxvincent/bun-playground/pull/471) [`f14f448`](https://github.com/mxvincent/bun-playground/commit/f14f448749c451bdc05a4efb550ac8a1abaaa9e4) Thanks [@mxvincent](https://github.com/mxvincent)! - The SDK test fixtures document why they write `ready` to stdout. Behavior does not change.
+
+- [#480](https://github.com/mxvincent/bun-playground/pull/480) [`85d13cb`](https://github.com/mxvincent/bun-playground/commit/85d13cb04cad8f3d61c53920f71f2b3efbe13bff) Thanks [@mxvincent](https://github.com/mxvincent)! - Move the resource detection and the register entrypoint into the `sdk/` concern, so that `src/` holds only `index.ts` at its root. The exported symbols do not change. The register entrypoint, which a process preloads to start the OpenTelemetry SDK from the environment configuration, moves from `src/register.ts` to `src/sdk/register.ts`.
+- Updated dependencies [[`e09a958`](https://github.com/mxvincent/bun-playground/commit/e09a9588d69815772baa9809dd49ce27ecf51542), [`f14f448`](https://github.com/mxvincent/bun-playground/commit/f14f448749c451bdc05a4efb550ac8a1abaaa9e4), [`2112769`](https://github.com/mxvincent/bun-playground/commit/21127691d68c52b7a1b6a301826c67b3ee8afd13), [`e60127f`](https://github.com/mxvincent/bun-playground/commit/e60127ff080b140bb8b2e5879ade5e7393fa2734)]:
+  - @package/core@0.4.0
+  - @package/json-schema@0.2.2
+
 ## 0.2.1
 
 ### Patch Changes
