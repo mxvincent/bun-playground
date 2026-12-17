@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Git worktrees of this repository, ready to build, test and commit in one command.
+#
+#   worktree.sh add <branch> [base]   create .claude/worktrees/<branch>; base defaults to origin/main
+#   worktree.sh setup [path]          copy the local configs and install the dependencies again
+#   worktree.sh remove <branch|path> [--force]
+#   worktree.sh list
+#
+# A new worktree gets the local configs of the main checkout (git-ignored .env, *.env, config.json,
+# config.*.json, .claude/settings.local.json) and a frozen `bun install`, which links the packages
+# from the Bun cache in about a second.
+set -euo pipefail
+
+main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+root="$main/.claude/worktrees"
+
+die() { echo "worktree: $*" >&2; exit 1; }
+
+path_of() { # <branch|path> → worktree path
+	if [[ -d "$1" ]]; then (cd "$1" && pwd); else echo "$root/${1//\//-}"; fi
+}
+
+configs() { # git-ignored local configs of the main checkout, one path per line
+	git -C "$main" ls-files --others --ignored --exclude-standard --directory |
+		grep -E '(^|/)(\.env|[^/]+\.env|config\.json|config\.[^/]+\.json|settings\.local\.json)$' |
+		grep -vE '(^|/)(node_modules|\.claude/worktrees|tmp)/|\.example\.' || true
+}
+
+setup() { # <path>
+	local wt=$1 file
+	for file in $(configs); do
+		mkdir -p "$wt/$(dirname "$file")"
+		cp -c "$main/$file" "$wt/$file" 2>/dev/null || cp "$main/$file" "$wt/$file"
+		echo "config  $file"
+	done
+	(cd "$wt" && bun install --frozen-lockfile 2>&1 | tail -1 | sed 's/^/deps    /')
+}
+
+add() { # <branch> [base]
+	local branch=${1:?branch required} base=${2:-origin/main} wt
+	wt=$(path_of "$branch")
+	if [[ -d "$wt" ]]; then echo "exists  $wt"; return; fi
+	git -C "$main" fetch --quiet origin
+	if git -C "$main" show-ref --quiet "refs/heads/$branch"; then
+		git -C "$main" worktree add --quiet "$wt" "$branch"
+	elif git -C "$main" show-ref --quiet "refs/remotes/origin/$branch"; then
+		git -C "$main" worktree add --quiet --track -b "$branch" "$wt" "origin/$branch"
+	else
+		git -C "$main" worktree add --quiet --no-track -b "$branch" "$wt" "$base"
+	fi
+	echo "branch  $branch ($(git -C "$wt" log -1 --format='%h %s'))"
+	setup "$wt"
+	echo "ready   $wt"
+}
+
+remove() { # <branch|path> [--force]
+	local wt branch
+	wt=$(path_of "${1:?branch or path required}")
+	[[ -d "$wt" ]] || die "no worktree at $wt"
+	branch=$(git -C "$wt" branch --show-current)
+	local force=(); [[ ${2:-} == --force ]] && force=(--force)
+	git -C "$main" worktree remove ${force[@]+"${force[@]}"} "$wt" || die "$wt has changes: commit them, or pass --force"
+	echo "removed $wt"
+	[[ -n "$branch" ]] || return 0
+	if git -C "$main" branch --quiet -d "$branch" 2>/dev/null; then
+		echo "deleted branch $branch"
+	elif [[ $(gh pr view "$branch" --json state -q .state 2>/dev/null) == MERGED ]]; then
+		git -C "$main" branch --quiet -D "$branch" && echo "deleted branch $branch (pull request merged)"
+	else
+		echo "kept    branch $branch (not merged)"
+	fi
+}
+
+case ${1:-list} in
+	add) shift; add "$@" ;;
+	setup) setup "$(git -C "${2:-.}" rev-parse --show-toplevel)" ;;
+	remove) shift; remove "$@" ;;
+	list) git -C "$main" worktree list ;;
+	*) die "usage: worktree.sh add <branch> [base] | setup [path] | remove <branch|path> [--force] | list" ;;
+esac
