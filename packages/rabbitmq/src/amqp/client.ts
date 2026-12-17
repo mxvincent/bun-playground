@@ -2,11 +2,11 @@ import type { TObject } from '@package/json-schema'
 import { logger, serializers } from '@package/telemetry'
 import type { AmqpConnectionManager, Channel, ChannelWrapper } from 'amqp-connection-manager'
 import { connect } from 'amqp-connection-manager'
-import { getAmqpConnectionUrl } from '../config'
+import { getAmqpConnectionUrl } from '../config/config'
+import type { AmqpConfig } from '../config/schemas'
 import { AmqpClientError } from '../errors/amqp-client-error'
-import type { AmqpConfig } from '../schemas/config'
-import type { AmqpPublishOptions } from '../types'
 import { Consumer, type ConsumerOptions } from './consumer'
+import type { AmqpPublishOptions } from './types'
 
 const withMessagePrefix = (message: string) => `[AMQP] ${message}`
 

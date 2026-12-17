@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { pino } from 'pino'
 import { getAmqpConnectionUrl, getManagementApiAuthorizationHeader, getManagementApiConfigUrl } from './config'
-import type { AmqpConfig } from './schemas/config'
+import type { AmqpConfig } from './schemas'
 
 const config: AmqpConfig = {
 	connection: {

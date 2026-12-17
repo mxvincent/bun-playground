@@ -12,7 +12,7 @@ import type { ChannelWrapper } from 'amqp-connection-manager'
 import type { ConsumeMessage, Options } from 'amqplib'
 
 import { AmqpParseMessageError } from '../errors/amqp-parse-message-error'
-import type { AmqpQueue } from '../types/queue'
+import type { AmqpQueue } from '../topology/queue'
 import type { AmqpClient } from './client'
 import {
 	getRetryAttemptQueueName,

@@ -1,4 +1,4 @@
-import type { AmqpConfig } from './schemas/config'
+import type { AmqpConfig } from './schemas'
 
 /**
  * Amqp connection URL, with the credentials and the vhost percent-encoded (the vhost `/` is `%2F`)

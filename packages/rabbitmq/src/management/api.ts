@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { invariant } from '@package/core'
-import { getManagementApiAuthorizationHeader, getManagementApiConfigUrl } from '../config'
+import { getManagementApiAuthorizationHeader, getManagementApiConfigUrl } from '../config/config'
+import type { AmqpConfig } from '../config/schemas'
 import { RabbitMQManagementAPIError } from '../errors/rabbitmq-management-api-error'
-import type { AmqpConfig } from '../schemas/config'
-import type { TopicBinding } from '../types/topic'
+import type { TopicBinding } from '../topology/types'
 import type { ManagementApiQueue, ManagementApiQueueBinding } from './types'
 
 export class RabbitMQManagementAPI {

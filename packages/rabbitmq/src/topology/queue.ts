@@ -9,7 +9,7 @@ import {
 } from '../amqp/retry'
 import { AmqpConfigError } from '../errors/amqp-config-error'
 import type { ManagementApiQueue } from '../management/types'
-import type { TopicBinding } from './topic'
+import type { TopicBinding } from './types'
 
 export const RETRY_FAILURE_MESSAGE_TTL_IN_MILLISECONDS = 86400000 * 7 // 7 days
 export const UNPROCESSABLE_MESSAGE_TTL_IN_MILLISECONDS = 86400000 * 7 // 7 days
