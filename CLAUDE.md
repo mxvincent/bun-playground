@@ -33,7 +33,12 @@ A Bun monorepo orchestrated by Turborepo: `packages/*` (`@package/*`), `domains/
 
 ## Conventions
 
-The conventions in `docs/conventions/` are normative. Each document loads into the session when it
-applies (see its index below).
+The conventions in `docs/conventions/` are normative: **MUST** is enforced (a review blocker),
+**SHOULD** is the default (a deviation is justified in the pull request), **MAY** is permitted.
+The full index, with what CI enforces, is [docs/conventions/README.md](docs/conventions/README.md).
 
-@docs/conventions/README.md
+- Code documents load on their own when the session works on a file they govern:
+  `workspace-structure.md`, `naming.md`, `code-style.md`, `testing.md`, `versioning.md`.
+- `commits-and-branches.md` is handed over by a hook before the first issue, branch, commit, push or
+  pull request command.
+- `code-review.md` MUST be read before reviewing a pull request or a diff.

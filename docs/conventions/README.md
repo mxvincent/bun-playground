@@ -54,7 +54,9 @@ checks their case), layering, and structure.
 
 Claude Code sessions load these documents from `.claude/`:
 
-- This index, in every session, through an `@import` in the root `CLAUDE.md`.
+- A short version of this index, in every session, written in the root `CLAUDE.md`: the meaning of
+  MUST, SHOULD and MAY, and how each document loads. This file is not imported, to keep the
+  context of every session small; Claude reads it when it needs the details.
 - Each code document, only when the session works on a file it governs. The document is
   symlinked into `.claude/rules/`, and its `paths` frontmatter lists the matching globs. An
   `@import` would not work here: Claude Code loads imports at startup, whatever `paths` says.
