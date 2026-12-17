@@ -1,4 +1,4 @@
-export * from './helpers/endpoint'
+export * from './endpoint/endpoint'
 
 export * from './plugins/auth'
 export * from './plugins/error-handler'

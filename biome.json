@@ -171,7 +171,7 @@
 			}
 		},
 		{
-			"includes": ["packages/fastify-plugins/src/helpers/endpoint.ts"],
+			"includes": ["packages/fastify-plugins/src/endpoint/endpoint.ts"],
 			"linter": {
 				"rules": {
 					"style": {
