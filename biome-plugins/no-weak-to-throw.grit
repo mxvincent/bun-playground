@@ -1,0 +1,24 @@
+// testing.md: a test of a thrown error checks its class, its message and its fields in one assertion,
+// with `toThrow(expect.objectContaining({ constructor, message, … }))`.
+// It reports `toThrow`, `toThrowError` and their `rejects.` forms called with no argument, a string,
+// a template literal or a bare class (a PascalCase identifier: an uppercase first letter, at least
+// one lowercase letter and no underscore, so a SCREAMING_SNAKE_CASE constant is not reported).
+language js
+
+or {
+	`$subject.toThrow()`,
+	`$subject.toThrowError()`,
+	`$subject.toThrow($argument)`,
+	`$subject.toThrowError($argument)`
+} as $call where {
+	not $subject <: `$_.not`,
+	or {
+		$argument <: undefined,
+		$argument <: or { r"^['\"`][\s\S]*", r"^[A-Z][A-Za-z0-9$]*[a-z][A-Za-z0-9$]*$" }
+	},
+	register_diagnostic(
+		span = $call,
+		message = "Check the class, the message and the fields of the error in one `toThrow(expect.objectContaining({ constructor, message, … }))`. See docs/conventions/testing.md#thrown-errors.",
+		severity = "error"
+	)
+}
