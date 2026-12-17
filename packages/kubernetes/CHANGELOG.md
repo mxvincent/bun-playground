@@ -1,5 +1,15 @@
 # @package/kubernetes
 
+## 0.2.0
+
+### Minor Changes
+
+- [#473](https://github.com/mxvincent/bun-playground/pull/473) [`2112769`](https://github.com/mxvincent/bun-playground/commit/21127691d68c52b7a1b6a301826c67b3ee8afd13) Thanks [@mxvincent](https://github.com/mxvincent)! - Rename the exported type `SecretValueTransformHelper` to `SecretValueTransform`. Behavior does not change. Update the imports of this name: the old name is removed.
+
+### Patch Changes
+
+- [#474](https://github.com/mxvincent/bun-playground/pull/474) [`ca03fde`](https://github.com/mxvincent/bun-playground/commit/ca03fdebcaf6756948f398de71647322f149338d) Thanks [@mxvincent](https://github.com/mxvincent)! - Replace the relative imports that climbed two levels or more with the `#` alias. `@package/kubernetes` declares `#*` in the `imports` field of its `package.json`, so a consumer resolves the alias without its own `paths`. Behavior does not change.
+
 ## 0.1.0
 
 ### Minor Changes

@@ -1,5 +1,19 @@
 # @package/core
 
+## 0.4.0
+
+### Minor Changes
+
+- [#473](https://github.com/mxvincent/bun-playground/pull/473) [`2112769`](https://github.com/mxvincent/bun-playground/commit/21127691d68c52b7a1b6a301826c67b3ee8afd13) Thanks [@mxvincent](https://github.com/mxvincent)! - Rename an exported type whose suffix described nothing: `AsyncStoreManager` is now `AsyncStoreScope`. Behavior does not change. Update the imports of this name: the old name is removed.
+
+### Patch Changes
+
+- [#466](https://github.com/mxvincent/bun-playground/pull/466) [`e09a958`](https://github.com/mxvincent/bun-playground/commit/e09a9588d69815772baa9809dd49ce27ecf51542) Thanks [@mxvincent](https://github.com/mxvincent)! - `JWTConfigSchema` accepts a symmetric configuration (`secret`) when it is validated by ajv with `removeAdditional`, as `@package/json-schema` does. Before, ajv removed `secret` while it tried the asymmetric branch, and every symmetric configuration was rejected. A configuration with both `secret` and `jwksUri` is rejected. `AsymmetricJWTConfig` gains `secret?: never` and `SymmetricJWTConfig` gains `jwksUri?: never`.
+
+- [#471](https://github.com/mxvincent/bun-playground/pull/471) [`f14f448`](https://github.com/mxvincent/bun-playground/commit/f14f448749c451bdc05a4efb550ac8a1abaaa9e4) Thanks [@mxvincent](https://github.com/mxvincent)! - `getPackageInfo` falls back to `defaultValues` only when the `package.json` does not exist, is not readable or is a directory. It now throws an `InvalidJsonFileError`, with the path of the file, when the file holds invalid JSON, and no longer prints errors to the console. `readJsonFileSync` throws the same `InvalidJsonFileError` for invalid JSON, and a `FileNotReadableError` for a directory. `FileNotReadableError` keeps the error of the failed read as its `cause`, so its system error code (`ENOENT`, `EISDIR`, `EMFILE`, …) stays visible.
+
+- [#470](https://github.com/mxvincent/bun-playground/pull/470) [`e60127f`](https://github.com/mxvincent/bun-playground/commit/e60127ff080b140bb8b2e5879ade5e7393fa2734) Thanks [@mxvincent](https://github.com/mxvincent)! - Update the `@types/bun` dev dependency to 1.4.5.
+
 ## 0.3.0
 
 ### Minor Changes

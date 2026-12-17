@@ -4,7 +4,7 @@ metadata:
   labels:
     app.kubernetes.io/instance: production
     app.kubernetes.io/name: account-service
-    app.kubernetes.io/version: 0.1.3
+    app.kubernetes.io/version: 0.1.4
   name: docker-auth
   namespace: production-account-service
 spec:
@@ -36,7 +36,7 @@ metadata:
     app.kubernetes.io/component: app-server
     app.kubernetes.io/instance: production
     app.kubernetes.io/name: account-service
-    app.kubernetes.io/version: 0.1.3
+    app.kubernetes.io/version: 0.1.4
   name: app-server
   namespace: production-account-service
 spec:
@@ -58,7 +58,7 @@ spec:
         app.kubernetes.io/component: app-server
         app.kubernetes.io/instance: production
         app.kubernetes.io/name: account-service
-        app.kubernetes.io/version: 0.1.3
+        app.kubernetes.io/version: 0.1.4
         cdk8s.io/metadata.addr: production-app-server-deployment-c8c2b5db
       name: app-server
     spec:
@@ -74,7 +74,7 @@ spec:
               value: production
             - name: AUTH_CLIENT_ID
               value: account-service
-          image: ghcr.io/mxvincent/account-service:0.1.3
+          image: ghcr.io/mxvincent/account-service:0.1.4
           imagePullPolicy: Always
           name: app-server
           ports:
@@ -120,7 +120,7 @@ metadata:
   labels:
     app.kubernetes.io/instance: production
     app.kubernetes.io/name: account-service
-    app.kubernetes.io/version: 0.1.3
+    app.kubernetes.io/version: 0.1.4
   name: app-server
   namespace: production-account-service
 spec:
@@ -140,7 +140,7 @@ metadata:
     app.kubernetes.io/component: app-server
     app.kubernetes.io/instance: production
     app.kubernetes.io/name: account-service
-    app.kubernetes.io/version: 0.1.3
+    app.kubernetes.io/version: 0.1.4
   name: app-server-config
   namespace: production-account-service
 spec:
@@ -201,4 +201,4 @@ spec:
           app.kubernetes.io/component: app-server
           app.kubernetes.io/instance: production
           app.kubernetes.io/name: account-service
-          app.kubernetes.io/version: 0.1.3
+          app.kubernetes.io/version: 0.1.4

@@ -1,5 +1,16 @@
 # @package/fastify-plugins
 
+## 2.0.2
+
+### Patch Changes
+
+- [#468](https://github.com/mxvincent/bun-playground/pull/468) [`552139c`](https://github.com/mxvincent/bun-playground/commit/552139c900422d250937547818b37815884557e4) Thanks [@mxvincent](https://github.com/mxvincent)! - The error handler logs an unhandled error with the request id, method, route (`path`, as in the request context) and URL without its query string only. It logged the whole request before, so the raw headers and the cookies, with bearer tokens and session cookies, reached the logs. The query string is left out because it can carry a token too.
+
+- [#467](https://github.com/mxvincent/bun-playground/pull/467) [`d574932`](https://github.com/mxvincent/bun-playground/commit/d574932832ed89956c524f112c237cdb0aa3df06) Thanks [@mxvincent](https://github.com/mxvincent)! - The error handler answers an error of the request payload stream, such as an upload aborted by the client or a failed decompression in a `preParsing` hook, with the 400 status code that Fastify gives it, and no longer logs it as `Unhandled error`. It answered 500 before. The response body holds a generic message and the `INVALID_REQUEST_PAYLOAD` code, not the message of the error: a stream of a `preParsing` hook can fail for a server-side reason, and its message can describe internal hosts. The handler records these errors with a `preParsing` hook that it appends to every route registered after it.
+- Updated dependencies [[`f14f448`](https://github.com/mxvincent/bun-playground/commit/f14f448749c451bdc05a4efb550ac8a1abaaa9e4), [`85d13cb`](https://github.com/mxvincent/bun-playground/commit/85d13cb04cad8f3d61c53920f71f2b3efbe13bff)]:
+  - @package/telemetry@0.2.2
+  - @package/json-schema@0.2.2
+
 ## 2.0.1
 
 ### Patch Changes
