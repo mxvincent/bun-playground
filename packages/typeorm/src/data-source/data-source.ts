@@ -2,17 +2,10 @@ import { isString, type TeardownFunction, withTimeout } from '@package/core'
 import { logger } from '@package/telemetry'
 import { PinoLoggerAdapter } from '../adapters/logger'
 import { TypeormDataSourceNotInitializedError } from '../errors/data-source-not-initialized'
-import { type CreatePostgresDataSourceOptions, PostgresDataSource } from '../types/postgres-data-source'
-import { runMigrations } from './migrations'
-import { setPrimaryKeyColumns } from './primary-key'
-
-export type PostgresConnectionUriOptions = {
-	username: string
-	password: string
-	host?: string
-	port?: number
-	database?: string
-}
+import { runMigrations } from '../migrations/migrations'
+import { setPrimaryKeyColumns } from '../primary-key/primary-key'
+import { type CreatePostgresDataSourceOptions, PostgresDataSource } from './postgres-data-source'
+import type { PostgresConnectionUriOptions } from './types'
 
 export const getPostgresConnectionUri = (options: PostgresConnectionUriOptions) => {
 	const credentials = `${encodeURIComponent(options.username)}:${encodeURIComponent(options.password)}`

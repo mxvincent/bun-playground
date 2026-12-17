@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach } from 'bun:test'
 import { TypeormDatabaseContext } from '../src/adapters/database-context'
-import { initializeDataSource, teardownDataSource } from '../src/helpers/data-source'
-import type { PostgresDataSource } from '../src/types/postgres-data-source'
+import { initializeDataSource, teardownDataSource } from '../src/data-source/data-source'
+import type { PostgresDataSource } from '../src/data-source/postgres-data-source'
 import { testDataSource } from './data-source'
 
 export const useDatabaseContext = (options?: {

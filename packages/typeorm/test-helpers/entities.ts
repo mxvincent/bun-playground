@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn } from 'typeorm'
-import { timestampWithTimeZone } from '../src/helpers/entities'
+import { timestampWithTimeZone } from '../src/resource/entities'
 
 export type Gender = 'female' | 'male' | 'unknown'
 

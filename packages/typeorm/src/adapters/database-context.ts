@@ -2,7 +2,7 @@ import type { DatabaseContext } from '@package/database'
 import { logger } from '@package/telemetry'
 import invariant from 'tiny-invariant'
 import type { EntityManager, QueryRunner } from 'typeorm'
-import type { PostgresDataSource } from '../types/postgres-data-source'
+import type { PostgresDataSource } from '../data-source/postgres-data-source'
 
 export type IsolationLevel = 'READ UNCOMMITTED' | 'READ COMMITTED' | 'REPEATABLE READ' | 'SERIALIZABLE'
 

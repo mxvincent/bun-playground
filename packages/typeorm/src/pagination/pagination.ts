@@ -12,10 +12,10 @@ import {
 	type StringTransformer
 } from '@package/query-params'
 import { Brackets, type ObjectType, type SelectQueryBuilder } from 'typeorm'
-import { applyFilters } from './filters/apply-filters'
-import { getPrimaryKeyColumns } from './helpers/primary-key'
-import { getAliasedPath, getDefaultSort, mergePrimaryKeySorts } from './helpers/sort-path'
-import { applySorts, enforceFilterPathAliasing } from './sort'
+import { applyFilters } from '../filters/apply-filters'
+import { getPrimaryKeyColumns } from '../primary-key/primary-key'
+import { applySorts, enforceFilterPathAliasing } from '../sort/sort'
+import { getAliasedPath, getDefaultSort, mergePrimaryKeySorts } from '../sort/sort-path'
 
 /**
  * Encoding of the cursor string. The cursor keys are derived from the sorts of each call.
