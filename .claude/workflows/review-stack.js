@@ -232,10 +232,6 @@ const stack = await runScript('discover', args?.layers?.length ? { layers: args.
 if (!stack || stack.problem || !stack.layers.length) {
 	return { ready: false, handBack: [stack?.problem || 'No pull request found'] }
 }
-// The run rebases the bottom layer on origin/main: a bottom layer on another branch would take the commits of that branch with it
-if (stack.layers[0].base !== 'main') {
-	return { ready: false, handBack: [`\`${stack.layers[0].branch}\` is based on \`${stack.layers[0].base}\`: start the run from the bottom of the stack`] }
-}
 const branches = stack.layers.map((l) => l.branch)
 const isNew = Boolean(args?.layers?.length)
 log(`Reviewing ${branches.join(' <- ')}`)
@@ -594,7 +590,10 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 		const thread = toAnswer.find((t) => t.id === a.thread)
 		if (!thread) log(`Round ${round}: the fix agent answered ${a.thread}, which is not an open thread`)
 		if (!thread || unanswered.has(a.thread)) continue
-		thread.posts.push({ round, by: 'author', body: a.reply, fix: a.fixed ? { layer: thread.target, index: fixCommits.get(thread.target) } : null })
+		// A fix without a fix commit in its target layer has no commit to name: the reply says it is fixed, without a link
+		const index = fixCommits.get(thread.target)
+		if (a.fixed && index === undefined) log(`Round ${round}: ${a.thread} is fixed, but \`${thread.target}\` has no fix commit in this round`)
+		thread.posts.push({ round, by: 'author', body: a.reply, fix: a.fixed && index !== undefined ? { layer: thread.target, index } : null })
 		// Without a blocker, no round follows: the author resolves the threads they answered (docs/conventions/code-review.md#rounds)
 		if (!verified.blockers) thread.resolved = { round, by: 'author' }
 	}

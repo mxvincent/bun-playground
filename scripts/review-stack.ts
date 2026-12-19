@@ -205,7 +205,7 @@ export const planReplay = (input: PublishInput, commits: Record<string, string[]
 
 // --- Commands
 
-export type Result = { ok: boolean; out: string; err: string }
+export type Result = { isOk: boolean; out: string; err: string }
 
 const run = (command: string[], options: { cwd?: string; stdin?: string; timeout?: number } = {}): Result => {
 	const result = Bun.spawnSync(command, {
@@ -213,20 +213,20 @@ const run = (command: string[], options: { cwd?: string; stdin?: string; timeout
 		stdin: options.stdin === undefined ? 'ignore' : new TextEncoder().encode(options.stdin),
 		timeout: options.timeout
 	})
-	return { ok: result.exitCode === 0, out: result.stdout.toString().trim(), err: result.stderr.toString().trim() }
+	return { isOk: result.exitCode === 0, out: result.stdout.toString().trim(), err: result.stderr.toString().trim() }
 }
 
 const git = (...parameters: string[]): Result => run(['git', ...parameters])
 const gitIn = (cwd: string, ...parameters: string[]): Result => run(['git', ...parameters], { cwd })
 const sha = (reference: string): string | null => {
 	const result = git('rev-parse', '--verify', '--quiet', `${reference}^{commit}`)
-	return result.ok ? result.out : null
+	return result.isOk ? result.out : null
 }
 
 const gh = (...parameters: string[]): Result => run(['gh', ...parameters])
 const ghJson = <T>(parameters: string[], stdin?: string): T | null => {
 	const result = run(['gh', ...parameters], { stdin })
-	return result.ok ? (JSON.parse(result.out || 'null') as T) : null
+	return result.isOk ? (JSON.parse(result.out || 'null') as T) : null
 }
 
 const mainCheckout = (): string => dirname(git('rev-parse', '--path-format=absolute', '--git-common-dir').out)
@@ -234,7 +234,7 @@ const mainCheckout = (): string => dirname(git('rev-parse', '--path-format=absol
 const runBranch = (prefix: string, branch: string): string => `${prefix}/${branch}`
 
 const isAncestor = (ancestor: string, descendant: string): boolean =>
-	git('merge-base', '--is-ancestor', ancestor, descendant).ok
+	git('merge-base', '--is-ancestor', ancestor, descendant).isOk
 
 /** The number of commits of each layer of the run, on its base: origin/main for the bottom one, the layer below for the others. */
 const countCommits = (prefix: string, branches: string[]): Record<string, number> =>
@@ -256,17 +256,21 @@ const listCommits = (prefix: string, branches: string[]): Record<string, string[
 		})
 	)
 
+type Rebased = { conflict: string | null; problem: string }
+
 /**
  * Rebases the branches of the run, bottom to top: the bottom one on origin/main, each other one on
  * the branch of the run below, from `previous`, the head of that branch before its rebase. Returns
  * the layer of a conflict, after it aborts the rebase and puts every branch of the run back on its
- * head in `previous`: the run stays on its old base, whole.
+ * head in `previous`: the run stays on its old base, whole. A worktree that cannot be created is a
+ * problem, not a conflict: no rebase ran.
  */
-const rebaseStack = (prefix: string, branches: string[], previous: Record<string, string>): string | null => {
+const rebaseStack = (prefix: string, branches: string[], previous: Record<string, string>): Rebased => {
 	const worktree = join(mainCheckout(), '.claude', 'worktrees', `rebase-${branches[0]}`)
 	gitIn(mainCheckout(), 'worktree', 'remove', '--force', worktree)
-	if (!git('worktree', 'add', '--detach', worktree, 'origin/main').ok) {
-		return branches[0] ?? null
+	const added = git('worktree', 'add', '--detach', worktree, 'origin/main')
+	if (!added.isOk) {
+		return { conflict: null, problem: `the worktree of the rebase was not created: ${added.err}` }
 	}
 	let conflict: string | null = null
 	try {
@@ -276,7 +280,7 @@ const rebaseStack = (prefix: string, branches: string[], previous: Record<string
 			const rebase = below
 				? gitIn(worktree, 'rebase', '--onto', runBranch(prefix, below), previous[below] ?? '')
 				: gitIn(worktree, 'rebase', 'origin/main')
-			if (!rebase.ok) {
+			if (!rebase.isOk) {
 				gitIn(worktree, 'rebase', '--abort')
 				conflict = branch
 				break
@@ -291,7 +295,7 @@ const rebaseStack = (prefix: string, branches: string[], previous: Record<string
 			git('branch', '-f', runBranch(prefix, branch), previous[branch] ?? '')
 		}
 	}
-	return conflict
+	return { conflict, problem: '' }
 }
 
 /** An unresolved thread already on a pull request before the run, given to the reviewers as context */
@@ -380,6 +384,8 @@ const discover = (input: DiscoverInput): Discovered => {
 		if (pr.state !== 'OPEN') {
 			return { problem: `#${number} is ${pr.state.toLowerCase()}`, layers, threads }
 		}
+		// The run rebases the bottom layer on origin/main: a bottom layer on another branch would take the commits of that branch
+		// with it
 		const expected = layers.at(-1)?.branch ?? 'main'
 		if (pr.baseRefName !== expected) {
 			return {
@@ -420,6 +426,7 @@ const prepare = (input: PrepareInput): Prepared => {
 	if (left) {
 		return { ...empty, problem: `A stopped run left its branches: ${left.split('\n').join(', ')}` }
 	}
+	// Every source is checked before the first branch of the run: a missing one leaves no branch behind
 	const sources: Record<string, string> = {}
 	for (const branch of branches) {
 		const source = input.isNew ? local[branch] : remote[branch]
@@ -427,14 +434,16 @@ const prepare = (input: PrepareInput): Prepared => {
 			return { ...empty, problem: `\`${input.isNew ? branch : `origin/${branch}`}\` does not exist` }
 		}
 		sources[branch] = source
-		git('branch', runBranch(prefix, branch), source)
 	}
-	const conflict = rebaseStack(prefix, branches, sources)
-	if (conflict) {
+	for (const branch of branches) {
+		git('branch', runBranch(prefix, branch), sources[branch] ?? '')
+	}
+	const { conflict, problem } = rebaseStack(prefix, branches, sources)
+	if (conflict || problem) {
 		for (const branch of branches) {
 			git('branch', '-D', runBranch(prefix, branch))
 		}
-		return { ...empty, conflict, problem: '' }
+		return { ...empty, conflict, problem }
 	}
 	const counts = countCommits(prefix, branches)
 	return {
@@ -452,7 +461,7 @@ const prepare = (input: PrepareInput): Prepared => {
 
 type Published = {
 	/** No push failed: origin holds every commit of the run, possibly with nothing to push */
-	pushed: boolean
+	isPushed: boolean
 	prs: Record<string, number>
 	moved: { thread: string; reason: string }[]
 	checks: { pr: number; state: ChecksState }[]
@@ -463,8 +472,8 @@ type Published = {
 const FOOTER = '🤖 Generated with [Claude Code](https://claude.com/claude-code)'
 
 /**
- * The time publish may take, waits included: the agent that runs the script stops it after 600 s, and
- * the output must come before.
+ * The time publish may take, waits included, for every stack of the output file together: the agent
+ * that runs the script stops it after 600 s, and the output must come before.
  */
 const PUBLISH_BUDGET_IN_MILLISECONDS = 540_000
 
@@ -507,7 +516,7 @@ const openPullRequest = (layer: Layer, base: string, firstCommit: string): numbe
 export type ChecksState = 'green' | 'red' | 'pending' | 'none' | 'unknown'
 
 export const checksState = (result: Result): ChecksState => {
-	if (!result.ok) {
+	if (!result.isOk) {
 		return /no checks reported/.test(result.err) ? 'none' : 'unknown'
 	}
 	const buckets = (JSON.parse(result.out || '[]') as { bucket: string }[]).map((check) => check.bucket)
@@ -549,11 +558,11 @@ const waitForHead = (repository: string, pr: number, head: string, deadline: num
 	return false
 }
 
-const publish = (input: PublishInput): Published => {
-	const deadline = Date.now() + PUBLISH_BUDGET_IN_MILLISECONDS
+/** Publishes one stack. `deadline` is shared by every stack of the run: the waits of one shorten those of the next. */
+const publish = (input: PublishInput, deadline: number): Published => {
 	const { prefix } = input
 	const branches = input.layers.map((layer) => layer.branch)
-	const result: Published = { pushed: true, prs: {}, moved: [], checks: [], stale: [], problem: '' }
+	const result: Published = { isPushed: true, prs: {}, moved: [], checks: [], stale: [], problem: '' }
 	for (const layer of input.layers) {
 		if (layer.pr) {
 			result.prs[layer.branch] = layer.pr
@@ -564,9 +573,11 @@ const publish = (input: PublishInput): Published => {
 	const problems: string[] = []
 	if (bottom && !isAncestor('origin/main', runBranch(prefix, bottom))) {
 		const previous = Object.fromEntries(branches.map((branch) => [branch, sha(runBranch(prefix, branch)) ?? '']))
-		const conflict = rebaseStack(prefix, branches, previous)
+		const { conflict, problem } = rebaseStack(prefix, branches, previous)
 		if (conflict) {
 			problems.push(`main moved and \`${conflict}\` conflicts with it: the rounds are published on the old base`)
+		} else if (problem) {
+			problems.push(`main moved, but ${problem}: the rounds are published on the old base`)
 		}
 	}
 	const commits = listCommits(prefix, branches)
@@ -590,9 +601,9 @@ const publish = (input: PublishInput): Published => {
 			'origin',
 			...changed.map((branch) => `${heads[branch]}:refs/heads/${branch}`)
 		)
-		if (!pushed.ok) {
+		if (!pushed.isOk) {
 			problems.push(`push failed: ${pushed.err}`)
-			result.pushed = false
+			result.isPushed = false
 			return false
 		}
 		for (const branch of changed) {
@@ -657,8 +668,8 @@ const publish = (input: PublishInput): Published => {
 			const body = comment.target
 				? `${comment.body}\n\nThe fix belongs to ${target ? `#${target}` : `\`${comment.target}\``}.`
 				: comment.body
-			const moved = !git('diff', '--quiet', comment.readAt, action.commit, '--', comment.path).ok
-			const line = moved
+			const isMoved = !git('diff', '--quiet', comment.readAt, action.commit, '--', comment.path).isOk
+			const line = isMoved
 				? mapLine(git('diff', '-U0', comment.readAt, action.commit, '--', comment.path).out, comment.line)
 				: comment.line
 			if (line === null) {
@@ -730,7 +741,7 @@ const publish = (input: PublishInput): Published => {
 			}
 		}
 		const id = threadIds.get(comment.id)
-		const resolved =
+		const isResolved =
 			id &&
 			gh(
 				'api',
@@ -739,8 +750,8 @@ const publish = (input: PublishInput): Published => {
 				'query=mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { thread { id } } }',
 				'-F',
 				`id=${id}`
-			).ok
-		if (!resolved) {
+			).isOk
+		if (!isResolved) {
 			problems.push(`thread ${thread} not resolved`)
 		}
 	}
@@ -754,11 +765,11 @@ const publish = (input: PublishInput): Published => {
 			review(action)
 		} else if (action.kind === 'reply') {
 			const comment = comments.get(action.thread)
-			const replied =
+			const isReplied =
 				comment &&
 				gh('api', `repos/${repository}/pulls/${comment.pr}/comments/${comment.id}/replies`, '-f', `body=${action.body}`)
-					.ok
-			if (!replied) {
+					.isOk
+			if (!isReplied) {
 				problems.push(`reply in thread ${action.thread} not posted`)
 			}
 		} else {
@@ -767,7 +778,7 @@ const publish = (input: PublishInput): Published => {
 	}
 
 	// A failed push leaves fix commits that only the branches of the run hold: keep them
-	if (result.pushed) {
+	if (result.isPushed) {
 		for (const branch of branches) {
 			const pr = result.prs[branch]
 			if (pr) {
@@ -846,9 +857,10 @@ if (import.meta.main) {
 			console.log(JSON.stringify({ problem: `No publish input in ${flag}` }))
 			process.exit(1)
 		}
-		const results = inputs.map(publish)
+		const deadline = Date.now() + PUBLISH_BUDGET_IN_MILLISECONDS
+		const results = inputs.map((input) => publish(input, deadline))
 		console.log(JSON.stringify(results.length === 1 ? results[0] : results))
-		process.exit(results.every((result) => result.pushed && !result.problem) ? 0 : 1)
+		process.exit(results.every((result) => result.isPushed && !result.problem) ? 0 : 1)
 	}
 	const handler = command === 'discover' ? discover : command === 'prepare' ? prepare : undefined
 	if (!handler || flag !== '--hash' || !hash) {

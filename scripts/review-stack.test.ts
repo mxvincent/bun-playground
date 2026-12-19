@@ -26,7 +26,7 @@ describe('hashText()', () => {
 
 describe('checksState()', () => {
 	const checks = (...buckets: string[]) => ({
-		ok: true,
+		isOk: true,
 		out: JSON.stringify(buckets.map((bucket) => ({ bucket }))),
 		err: ''
 	})
@@ -38,11 +38,11 @@ describe('checksState()', () => {
 		{ result: checks('pass', 'pending'), state: 'pending', description: 'a pending check' },
 		{ result: checks(), state: 'none', description: 'an empty list' },
 		{
-			result: { ok: false, out: '', err: "no checks reported on the '510-foo' branch" },
+			result: { isOk: false, out: '', err: "no checks reported on the '510-foo' branch" },
 			state: 'none',
 			description: 'no check reported on the head'
 		},
-		{ result: { ok: false, out: '', err: 'HTTP 502' }, state: 'unknown', description: 'a failed `gh` call' }
+		{ result: { isOk: false, out: '', err: 'HTTP 502' }, state: 'unknown', description: 'a failed `gh` call' }
 	])('returns $state for $description', ({ result, state }) => {
 		expect(checksState(result)).toBe(state)
 	})
