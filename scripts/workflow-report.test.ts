@@ -58,12 +58,33 @@ describe('readAgent()', () => {
 		})
 	})
 
+	test('leaves out a line with the time of the session that started the run', () => {
+		const lines: TranscriptLine[] = [
+			{ type: 'attachment', timestamp: '2026-12-16T13:00:00.000Z' },
+			{ type: 'user', timestamp: '2026-12-16T13:00:00.000Z' },
+			{ type: 'user', timestamp: '2026-12-16T14:00:00.000Z' },
+			assistant('m1', '2026-12-16T14:00:20.000Z')
+		]
+		expect(readAgent(lines, 'fix:r2', 'Round 2')).toMatchObject({
+			start: '2026-12-16T14:00:00.000Z',
+			end: '2026-12-16T14:00:20.000Z'
+		})
+	})
+
 	test.each<{ label: string; step: string }>([
 		{ label: 'review:r2:#451:1:fable', step: 'round 2 · Review' },
 		{ label: 'submit-review:r3', step: 'round 3 · Review' },
 		{ label: 'discover', step: 'Review' }
 	])('names the step of `$label` $step', ({ label, step }) => {
 		expect(readAgent([], label, 'Review').step).toBe(step)
+	})
+
+	test.each<{ label: string; step: string }>([
+		{ label: 'review:r2:501-worktree-skill:1:fable', step: 'round 2 · Review' },
+		{ label: 'verify:r1', step: 'round 1 · Verify' },
+		{ label: 'fix:r3', step: 'round 3 · Fix' }
+	])('names the step of `$label` in a round group $step', ({ label, step }) => {
+		expect(readAgent([], label, 'Round 1').step).toBe(step)
 	})
 
 	test.each<{ label: string; step: string }>([

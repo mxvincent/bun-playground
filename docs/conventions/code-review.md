@@ -83,7 +83,7 @@ author of the pull request drives them and merges.
    finding of its own. For each kept finding, it chooses the pull request where the fix belongs: the
    lowest layer that introduced the code at fault, which is not always the layer where it was
    raised.
-3. **Publication.** The verifier posts the kept findings on GitHub as one review per pull request,
+3. **Threads.** The verifier opens one thread per kept finding, one review per pull request with
    one inline comment per finding, in the [format below](#comments), so that each finding has a
    thread to answer. The comment goes on the pull request where the fix belongs when the line is in
    its diff, otherwise on the pull request where it was raised, and names the pull request of the
@@ -92,7 +92,9 @@ author of the pull request drives them and merges.
    (`event: COMMENT`); the `blocker:` prefix carries the severity. It also reads the reply of the
    author on each open thread and the code: it resolves a settled thread (the fix resolves the
    finding, or the reason to decline holds), and replies with the point still wrong on the others.
-   A thread the author has not answered yet stays open, without a reply.
+   A thread the author has not answered yet stays open, without a reply. The local agent keeps the
+   threads of every round locally and publishes them at the end of the run, each review on the
+   commit it read (see [Run by the local agent](#run-by-the-local-agent)).
 4. **Answer.** The author answers every comment. A blocker MUST be fixed. A suggestion is fixed or
    declined with a reason. A question gets an answer.
 5. **Next round or merge.**
@@ -111,17 +113,43 @@ The release pull request is out of these rounds: the repository admin merges it 
 ### Run by the local agent
 
 The `review-stack` workflow (`.claude/workflows/review-stack.js`) runs these rounds on a pull
-request or a stack, until it is ready to merge. The reviewers of all pull requests run in parallel;
-one agent verifies and publishes for the whole stack. One author agent answers a round for the whole
-stack, in one worktree of its own: it rebases the bottom layer on an up-to-date base, then fixes the
-layers bottom to top, rebasing each layer on the one below as it goes, so it sees a conflict when it creates it and tests each layer on its real base.
-Then, in one command, it pushes every changed layer in one atomic push, replies in the threads only when
-the push succeeds, and removes its worktree. A reviewer that does not return runs once more.
-No workflow merges. The `deliver` workflow (`.claude/workflows/deliver.js`) starts from the need: it
-creates the issues, implements them, opens the pull requests and runs `review-stack` on each stack.
-Its agents also work in worktrees of their own, removed in the same command as their last push.
-The agent hands back to the author when a pull request misses a review, when a finding needs a product
-decision, when a conflict or a red check resists a fix, or when a third round still raises a blocker.
+request, a stack, or committed branches that have no pull request yet, until it is ready to merge.
+The rounds run locally, and GitHub gets them at the end (see
+[ADR 0001](../adr/0001-review-rounds-run-locally.md)). The mechanical steps, git and GitHub commands
+only, run in `scripts/review-stack.ts`:
+
+- **Discover.** A small agent starts the script, which finds the layers, bottom to top, and the open review threads.
+- **Prepare.** The run copies each branch to a branch of its own, `review/<bottom branch>/<branch>`,
+  and rebases the stack on an up-to-date `origin/main`, once. An agent resolves a rebase conflict.
+- **Rounds.** The reviewers of all layers run in parallel and read the commits of the run. One agent
+  verifies for the whole stack and posts nothing: the workflow keeps the threads, the replies and the
+  resolutions in a ledger, with the commit each review read. One author agent answers a round for
+  the whole stack, in one worktree of its own: it fixes the layers bottom to top, rebasing each layer
+  on the one below as it goes, so it sees a conflict when it creates it and tests each layer on its
+  real base. It commits on branches of the round and moves the branches of the run in one
+  transaction, so that a failed round leaves the run as it was. It pushes nothing.
+- **Publish.** The workflow returns the ledger as `publish`, and the agent that ran it publishes
+  with `bun scripts/review-stack.ts publish <output file of the run>`, the file the Workflow tool
+  writes: the ledger is too long for a model to copy without error. For `deliver`, the same command
+  publishes every stack of its output file. The script rebases the stack again when `main` moved, then replays the rounds in
+  their order. For each round, it pushes the commits the round read, in one atomic push, settles the
+  open threads, posts the review of each layer on the commit it read (`commit_id`), pushes the fix
+  commits, then posts the replies of the author, which name their fix commit, and the resolutions.
+  Each later push changes lines that earlier comments point at, so GitHub marks those comments
+  outdated. The pull requests that do not exist yet open on the first push. The
+  commits of a layer keep their order through a rebase, so the commit a round read is found again
+  by its index. When `main` moved and a layer conflicts with it, the rounds are published on the
+  old base. Last, the script waits for the checks of each pull request, within the time the agent
+  gives it, and reports a check still running as pending.
+
+A reviewer that does not return runs once more. No workflow merges. The `deliver` workflow
+(`.claude/workflows/deliver.js`) starts from the need: it creates the issues, implements them on
+local branches and runs `review-stack` on each stack, which opens the pull requests. Its agents also
+work in worktrees of their own, removed once they have committed. The workflow hands back to the author
+when a layer misses a review, when a finding needs a product decision, when a conflict or a red check
+resists a fix, or when a third round still raises a blocker. What the rounds did is published in
+every case, so that the author finds the open threads on GitHub; when a push fails, the script
+keeps the branches of the run.
 
 After a run, before the approval, the agent posts a summary on each pull request of the stack: the
 findings of each round, and the time and the tokens of each step, with the same data as JSON in an
@@ -135,10 +163,22 @@ gives both paths.
 - Comments MUST be in English (see [commits-and-branches.md](./commits-and-branches.md#language)).
 - Each comment MUST sit on the line it is about and state the problem with a concrete case: the
   input or state, and the wrong result. "This could break" is not a finding.
+- Each comment MUST open with the intent behind the change it asks for: what the code should do,
+  and why, in one or two plain sentences. A reader of that opening alone knows what to change and
+  why. The case and the proposed fix follow.
+- A comment SHOULD stay short: the severity, the intent, the case, a fix when one is clear. It
+  leaves out what the diff already shows.
+
+  ```text
+  suggestion: removing a worktree must not delete the default branch, which the other worktrees
+  follow. Case: the main checkout is on `work`; `worktree.sh add main`, then `worktree.sh remove main`
+  deletes the local `main`. Skip the deletion when the branch is the default branch.
+  ```
 - Each comment MUST start with its severity:
   - `blocker:` a bug, or a violation of a MUST rule. The pull request does not merge until it is
     fixed.
   - `suggestion:` an improvement or a SHOULD rule. The author decides.
   - `question:` the reviewer needs an answer before judging.
-- The author answers every comment, with a fix or a reason. In the next round, the verifier resolves
+- The author answers every comment, with a fix or a reason, in the same way: what changed, and why
+  when it differs from the request. In the next round, the verifier resolves
   the thread once it is settled; when no round follows, the author resolves it (see [Rounds](#rounds)).

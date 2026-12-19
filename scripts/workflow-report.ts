@@ -62,12 +62,15 @@ export const METRICS_MARKER = 'review-stack-metrics'
 
 const NESTED = /^▸ (.+)$/
 
+const ROUND_PHASE = /^Round \d+$/
+
 const ROUND = /(?:^|:)r(\d+)(?::|$)/
 
 /**
  * Sums the usage of an agent transcript. A message is written once per content block, with the same
  * id and the same usage: each id counts once. Attachment lines carry the time of the session that
- * started the run, not of the agent: they are left out of the duration.
+ * started the run, not of the agent: they are left out of the duration, and so is any line with the
+ * same time as the first of them, such as the first user line of an agent started late in the run.
  */
 export const readAgent = (lines: TranscriptLine[], label: string, phase: string): AgentReport => {
 	const usages = new Map<string, Usage>()
@@ -76,14 +79,18 @@ export const readAgent = (lines: TranscriptLine[], label: string, phase: string)
 			usages.set(line.message.id, line.message.usage)
 		}
 	}
+	const sessionStart = lines.find((line) => line.type === 'attachment')?.timestamp
 	const times = lines
-		.filter((line) => line.type !== 'attachment' && line.timestamp)
+		.filter((line) => line.type !== 'attachment' && line.timestamp && line.timestamp !== sessionStart)
 		.map((line) => line.timestamp ?? '')
 		.sort()
 	const round = ROUND.exec(label)?.[1]
 	// The journal gives the agents of a nested workflow its name as phase (`▸ review-stack`): their label names the step
 	const nested = NESTED.exec(phase)?.[1]
-	const step = nested ? `${nested} · ${label.split(':')[0]}` : phase
+	const kind = label.split(':')[0] ?? ''
+	// review-stack groups the agents of a round under `Round <n>`: their label names the step
+	const roundStep = `${kind.charAt(0).toUpperCase()}${kind.slice(1)}`
+	const step = nested ? `${nested} · ${kind}` : ROUND_PHASE.test(phase) ? roundStep : phase
 	const sum = (key: UsageField): number => [...usages.values()].reduce((total, usage) => total + (usage[key] ?? 0), 0)
 	return {
 		label,

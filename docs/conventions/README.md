@@ -16,6 +16,9 @@ document wins and the code is aligned when it is next touched.
 | [versioning.md](./versioning.md) | Public surface, semver policy, changesets, release pipeline, Docker image versions |
 | [code-review.md](./code-review.md) | Review passes (structure, bugs, performance, readability, conventions), review rounds (one reviewer, one verifier, answers, next round or merge) and the workflows that run them, review comments and their severity |
 
+The decisions behind these rules, with the options weighed, are kept in
+[`docs/adr/`](../adr/README.md).
+
 ## Reading the rules
 
 - **MUST** — enforced. A violation is a review blocker; most are also caught by Biome, `tsc` or CI.
