@@ -3,19 +3,20 @@ export const meta = {
 	description:
 		'Run the review rounds of docs/conventions/code-review.md on a pull request or a stack, locally, then publish them; the merge stays manual',
 	whenToUse:
-		'A pull request, a stack or committed branches are ready for review. Args: { prs?: number[] (bottom to top, defaults to the checked out stack or pull request), layers?: { issue: number, branch: string }[] (local branches without a pull request, bottom to top: the pull requests are opened at the end) }',
+		'A pull request, a stack or committed branches are ready for review. Args: { prs?: number[] (bottom to top, defaults to the checked out stack or pull request), layers?: { issue: number, branch: string }[] (local branches without a pull request, bottom to top: the pull requests are opened at the end), script?: string (path of scripts/review-stack.ts) }',
 	phases: [
-		{ title: 'Discover', detail: 'pull requests or local branches, bases, bottom to top' },
-		{ title: 'Prepare', detail: 'branches of the run, rebased on an up-to-date main' },
+		{ title: 'Discover', detail: 'scripts/review-stack.ts: pull requests or local branches, bases, bottom to top' },
+		{ title: 'Prepare', detail: 'scripts/review-stack.ts: branches of the run, rebased on an up-to-date main; an agent on a conflict' },
 		{ title: 'Review', detail: 'one Fable reviewer per layer; from the second round, on what the previous round changed only' },
 		{ title: 'Verify', detail: 'one agent per stack: duplicates, verification, layer of each fix, open threads; nothing posted' },
 		{ title: 'Fix', detail: 'one agent per stack, in one worktree: layers bottom to top, committed locally' },
-		{ title: 'Publish', detail: 'one push, the pull requests opened, then the rounds replayed on their commits' },
+		{ title: 'Publish', detail: 'scripts/review-stack.ts: one push per round, the pull requests opened, the rounds replayed between the pushes' },
 	],
 }
 
 // The rounds run locally (docs/adr/0001-review-rounds-run-locally.md): the findings, the answers and the resolutions are kept
-// in a ledger, below, and the commits in the branches of the run. GitHub gets everything at the end, in one push and one replay.
+// in a ledger, below, and the commits in the branches of the run. GitHub gets everything at the end: one push per round, each
+// followed by the reviews and the replies of the round.
 
 const MAX_ROUNDS = 3
 
@@ -85,23 +86,26 @@ const HEADS = {
 		required: ['branch', 'head', 'commits'],
 	},
 }
+const SHAS = {
+	type: 'object',
+	description: 'SHA per branch, null when the branch does not exist',
+	additionalProperties: { type: ['string', 'null'] },
+}
 const PREPARED = {
 	type: 'object',
 	properties: {
 		heads: HEADS,
-		remote: {
-			type: 'array',
-			description: 'SHA of `origin/<branch>` of every layer, null when the branch is not on origin',
-			items: { type: 'object', properties: { branch: { type: 'string' }, sha: { type: ['string', 'null'] } }, required: ['branch', 'sha'] },
-		},
-		local: {
-			type: 'array',
-			description: 'SHA of the local branch `<branch>` of every layer, null when there is none',
-			items: { type: 'object', properties: { branch: { type: 'string' }, sha: { type: ['string', 'null'] } }, required: ['branch', 'sha'] },
-		},
-		problem: { type: 'string', description: 'Empty when every branch of the run is ready' },
+		remote: SHAS,
+		local: SHAS,
+		conflict: { type: ['string', 'null'], description: 'The layer whose rebase on the layer below conflicts' },
+		problem: { type: 'string' },
 	},
-	required: ['heads', 'remote', 'local', 'problem'],
+	required: ['heads', 'remote', 'local', 'conflict', 'problem'],
+}
+const PREPARED_BY_AGENT = {
+	type: 'object',
+	properties: { heads: HEADS, problem: { type: 'string', description: 'Empty when every branch of the run is ready' } },
+	required: ['heads', 'problem'],
 }
 const VERIFIED = {
 	type: 'object',
@@ -198,77 +202,52 @@ const FIXED = {
 	},
 	required: ['layers', 'answers', 'needsAuthor', 'problem'],
 }
-const PUSHED = {
+const PUBLISHED = {
 	type: 'object',
 	properties: {
-		layers: {
-			type: 'array',
-			description: 'Every layer, bottom to top, as pushed',
-			items: {
-				type: 'object',
-				properties: {
-					branch: { type: 'string' },
-					pr: { type: ['integer', 'null'] },
-					commits: { type: 'array', items: { type: 'string' }, description: '`git rev-list --reverse <base>..<branch>`, oldest first' },
-				},
-				required: ['branch', 'pr', 'commits'],
-			},
-		},
-		pushed: { type: 'boolean', description: 'The atomic push succeeded' },
-		stale: {
-			type: 'array',
-			description: 'Local branches left behind what was pushed, each with the reason',
-			items: { type: 'string' },
-		},
-		problem: { type: 'string', description: 'Empty when every layer is pushed, every pull request is open and every step after the push succeeded' },
-	},
-	required: ['layers', 'pushed', 'stale', 'problem'],
-}
-const REPLAYED = {
-	type: 'object',
-	properties: {
-		reviews: {
-			type: 'array',
-			items: {
-				type: 'object',
-				properties: { pr: { type: 'integer' }, round: { type: 'integer' }, url: { type: 'string' }, comments: { type: 'integer' } },
-				required: ['pr', 'round', 'url', 'comments'],
-			},
-		},
+		pushed: { type: 'boolean' },
+		prs: { type: 'object', additionalProperties: { type: 'integer' } },
 		moved: {
 			type: 'array',
-			description: 'Comments GitHub refused on their commit, posted on the head instead',
 			items: { type: 'object', properties: { thread: { type: 'string' }, reason: { type: 'string' } }, required: ['thread', 'reason'] },
 		},
 		checks: {
 			type: 'array',
 			items: { type: 'object', properties: { pr: { type: 'integer' }, green: { type: 'boolean' } }, required: ['pr', 'green'] },
 		},
-		problem: { type: 'string', description: 'Empty when every step is posted' },
+		stale: { type: 'array', items: { type: 'string' } },
+		problem: { type: 'string' },
 	},
-	required: ['reviews', 'moved', 'checks', 'problem'],
+	required: ['pushed', 'prs', 'moved', 'checks', 'stale', 'problem'],
+}
+
+// The mechanical steps run in scripts/review-stack.ts, without an agent of their own: a workflow script cannot run a command, so a
+// small agent runs it and returns its output. The input goes with its hash, which the script checks, so that a copy error fails.
+const SCRIPT = args?.script || 'scripts/review-stack.ts'
+const hashText = (text) => {
+	let hash = 0x811c9dc5
+	for (const character of text) {
+		hash ^= character.codePointAt(0) ?? 0
+		hash = Math.imul(hash, 0x01000193) >>> 0
+	}
+	return hash.toString(16).padStart(8, '0')
+}
+function runScript(command, input, schema, phaseTitle) {
+	const text = JSON.stringify(input)
+	return agent(
+		`Run this command, as written, with the Bash tool and a timeout of 600000 ms, then return the JSON it prints, unchanged. When \
+it prints a problem about the hash, run it once more and copy the input exactly.\n
+bun ${SCRIPT} ${command} --hash ${hashText(text)} <<'REVIEW_STACK_INPUT'
+${text}
+REVIEW_STACK_INPUT`,
+		{ phase: phaseTitle, label: `script:${command}`, schema, model: 'haiku', effort: 'low' },
+	)
 }
 
 // --- Discover
 
 phase('Discover')
-const stack = await agent(
-	args?.layers?.length
-		? `These local branches have no pull request yet, bottom to top: ${JSON.stringify(args.layers)}. Give each with pr null, its \
-issue, and its base: \`main\` for the first, the branch below for the others. Set problem when a branch does not exist locally \
-(\`git rev-parse --verify <branch>\`), or when a branch is not based on the one below (\`git merge-base --is-ancestor <below> \
-<branch>\`). threads is empty.`
-		: `Find the pull requests to review, bottom to top. ${
-				args?.prs?.length
-					? `They are ${args.prs.map((n) => `#${n}`).join(', ')}, in that order.`
-					: 'Take the stack of the checked out branch (`gh stack view --json`), or its pull request when it is not in a stack.'
-			} For each, give its number as pr, its issue (\`Closes #<n>\` in its body, or null), its head branch and its base branch \
-(\`gh pr view <n> --json number,headRefName,baseRefName,state,body\`). Set problem when a pull request is not open, when the base \
-of the first one is not \`main\` (the pull requests below it belong to the run), or when the base of another one is not the branch \
-of the pull request below it. In threads, list \
-the unresolved review threads of every pull request (GraphQL \`reviewThreads\`), with the first comment as body.`,
-	{ phase: 'Discover', label: 'discover', schema: STACK, effort: 'low', model: 'haiku' },
-)
+const stack = await runScript('discover', args?.layers?.length ? { layers: args.layers } : { prs: args?.prs || [] }, STACK, 'Discover')
 if (!stack || stack.problem || !stack.layers.length) {
 	return { ready: false, handBack: [stack?.problem || 'No pull request found'] }
 }
@@ -301,29 +280,31 @@ const READ_ONLY = `Do not change the working tree, do not check out a branch, an
 // --- Prepare: the branches of the run, rebased on an up-to-date main once, before round 1
 
 phase('Prepare')
-const prepareWt = `.claude/worktrees/prepare-${branches[0]}`
-const prepared = await agent(
-	`Prepare the branches of a local review run for this stack, bottom to top:\n${layerList}\n
+let prepared = await runScript('prepare', { prefix, isNew, branches }, PREPARED, 'Prepare')
+if (prepared?.conflict) {
+	// A conflict between a layer and main or the layer below needs judgment: an agent resolves it, once
+	log(`Prepare: \`${prepared.conflict}\` conflicts on its rebase, an agent resolves it`)
+	const prepareWt = `.claude/worktrees/prepare-${branches[0]}`
+	const resolved = await agent(
+		`Prepare the branches of a local review run for this stack, bottom to top:\n${layerList}\n
 Start every command with \`cd ${prepareWt} &&\`, except the first one: \`git fetch origin && git worktree add --detach \
-${prepareWt} origin/main && cd ${prepareWt}\`. When a branch under \`refs/heads/${prefix}/\` already exists, a stopped run left \
-it with its commits: set problem, naming them, and change nothing.\n
+${prepareWt} origin/main && cd ${prepareWt}\`.\n
 For each layer, bottom to top, create the branch of the run \`${run('<branch>')}\` from ${isNew ? 'the local branch `<branch>`' : '`origin/<branch>`'}. \
 Rebase the bottom one on \`origin/main\`, and every other one on the branch of the run below: \
 \`git switch ${run('<branch>')} && git rebase --onto ${run('<branch below>')} ${isNew ? '<branch below>' : 'origin/<branch below>'}\`. \
-When you resolve a conflict, run \`${setup}\`, then the type-check and the tests of the workspaces it touches. When you cannot \
-resolve it, set problem and delete the branches of the run.\n
-Return, for each layer, the head of its branch of the run and its number of commits (${runBases}), and the SHA of \
-\`origin/<branch>\`, null when the branch is not on origin, and the SHA of the local branch \`<branch>\`, null when there is none. End with \`cd - && git worktree remove --force ${prepareWt}\`, also \
-when you set problem.`,
-	{ phase: 'Prepare', label: 'prepare', schema: PREPARED, effort: 'low' },
-)
+\`${prepared.conflict}\` conflicts: resolve it with the context of both sides, run \`${setup}\`, then the type-check and the tests of \
+the workspaces it touches. When you cannot resolve it, set problem and delete the branches of the run.\n
+Return, for each layer, the head of its branch of the run and its number of commits (${runBases}). End with \`cd - && git \
+worktree remove --force ${prepareWt}\`, also when you set problem.`,
+		{ phase: 'Prepare', label: 'prepare:conflict', schema: PREPARED_BY_AGENT },
+	)
+	prepared = resolved && { ...prepared, heads: resolved.heads, problem: resolved.problem, conflict: null }
+}
 if (!prepared || prepared.problem) {
-	return { ready: false, handBack: [prepared?.problem || 'The prepare agent did not return'] }
+	return { ready: false, handBack: [prepared?.problem || 'Prepare did not return'] }
 }
 // Head and number of commits of each layer: a comment goes on the commit the round read, found again after the push by its index
 const heads = new Map(prepared.heads.map((h) => [layerOf(h.branch), { sha: h.head, commits: h.commits }]))
-const remote = new Map(prepared.remote.map((r) => [layerOf(r.branch), r.sha]))
-const local = new Map(prepared.local.map((r) => [layerOf(r.branch), r.sha]))
 const unknown = branches.filter((b) => !heads.has(b))
 if (unknown.length) {
 	return { ready: false, handBack: [`Prepare gave no head for ${unknown.join(', ')}: the branches of the run are kept under ${prefix}/`] }
@@ -567,12 +548,15 @@ function reviewerStats() {
 	})
 }
 let clean = false
+const readAt = [] // { round, heads: { <branch>: commits } }, for each round
 const rounds = [] // what each round found and did: the findings of the summary
 let changed = new Map() // what the previous round changed in each layer: its fix commit, its conflict resolution
 
 for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 	phase('Review')
 	log(`Round ${round}`)
+	// The commits each layer has when the round reads it: Publish pushes them before the review of the round
+	readAt.push({ round, heads: Object.fromEntries(branches.map((b) => [b, heads.get(b).commits])) })
 	// From the second round, a layer that the previous round did not change gets no reviewer
 	const indexes = branches.map((_, i) => i).filter((i) => round === 1 || changed.has(branches[i]))
 	const results = (await parallel(indexes.map((i) => () => review(i, changed.get(branches[i]), round)))).map(
@@ -643,140 +627,33 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 	clean = !verified.blockers && !open().length
 }
 
-// --- Publish: one push, the pull requests opened, then the rounds replayed on the commits they read
+// --- Publish: one push per round, the pull requests opened, and the rounds replayed between the pushes
 
 phase('Publish')
-const publishWt = `.claude/worktrees/publish-${branches[0]}`
-const pushed = await agent(
-	`Publish the local review run of this stack, bottom to top:\n${layerList}\n
-Start every command with \`cd ${publishWt} &&\`, except the first one: \`git fetch origin && git worktree add --detach \
-${publishWt} origin/main && cd ${publishWt}\`. The branches of the run are ${runBases}.
-1. When \`origin/main\` moved past the base of the bottom one (\`git merge-base --is-ancestor origin/main ${run(branches[0])}\` fails), \
-rebase the bottom one on \`origin/main\` and each other one on the branch of the run below, as \
-docs/conventions/commits-and-branches.md#commits-on-a-branch requires before a push. When you resolve a conflict, run \`${setup}\`, \
-then the type-check and the tests of the workspaces it touches. When you cannot resolve it, set problem and push nothing.
-2. Push every layer in one atomic push, so that GitHub gets all the layers or none: \`git push --atomic \
-${branches.map((b) => `--force-with-lease=${b}:${remote.get(b) || ''}`).join(' ')} origin ${branches.map((b) => `${run(b)}:${b}`).join(' ')}\`.
-3. Point each local branch at what was pushed, only when every commit of it is in the run: ${
-	isNew
-		? 'the run started from the local branch, so it must still be at its SHA of the start'
-		: 'the run started from `origin/<branch>`, so the local branch must still be at its SHA of the start, and that SHA must be an \
-ancestor of the `origin/<branch>` of the start (`git merge-base --is-ancestor <local SHA> <origin SHA>`)'
-} (${branches
-	.map((b) => `\`${b}\` at ${local.get(b) ? `\`${local.get(b)}\`` : 'none'}${isNew ? '' : `, origin at ${remote.get(b) ? `\`${remote.get(b)}\`` : 'none'}`}`)
-	.join('; ')}): \`git branch -f <branch> ${run('<branch>')}\`, or, when a worktree has it checked out (\`git worktree list\`), \
-\`git -C <that worktree> reset --hard ${run('<branch>')}\` when \`git -C <that worktree> status --porcelain\` is empty. List in stale \
-every local branch you leave behind (it moved since, it has commits the run does not hold, or its worktree has changes), with the \
-reason; it is not a problem. A branch that does not exist stays so.
-${
-	isNew
-		? `4. Open the pull requests, \
-following the "Pull requests" section of docs/conventions/commits-and-branches.md: ${
-				branches.length > 1
-					? '`gh stack init <branches, bottom to top>` adopts the branches, then `gh stack submit --auto --open`.'
-					: '`gh pr create --fill-first --base main --head <branch>`.'
-			} On each pull request: assign \`@me\`, add the labels of its issue, and check that the body starts with \`Closes #<issue>\` \
-and explains why, ending with "🤖 Generated with [Claude Code](https://claude.com/claude-code)".`
-		: '4. The pull requests are open already.'
-}
-5. Delete the branches of the run (\`git for-each-ref --format='%(refname:short)' refs/heads/${prefix}/ | xargs -r git branch -D\`) \
-only when the push succeeded; otherwise keep them and name them in problem.\n
-Set pushed when the atomic push succeeded. When a step after the push fails, go on with the next ones, and set problem.\n
-Return, for each layer, its pull request and its commits as pushed, oldest first (\`git rev-list --reverse <base>..<branch>\`, the \
-base being \`origin/main\` for the bottom layer and the layer below for the others). End with \`cd - && git worktree remove \
---force ${publishWt}\` in every case.`,
-	{ phase: 'Publish', label: 'publish:push', schema: PUSHED },
+const published = await runScript(
+	'publish',
+	{
+		prefix,
+		isNew,
+		layers: stack.layers.map(({ branch, pr, issue }) => ({ branch, pr, issue })),
+		remote: prepared.remote,
+		local: prepared.local,
+		rounds: readAt.filter((r) => rounds.some((s) => s.round === r.round)),
+		threads,
+	},
+	PUBLISHED,
+	'Publish',
 )
-// The pull request of a layer: as pushed, or as found by Discover
 const pullRequests = new Map(stack.layers.map((l) => [l.branch, l.pr]))
+for (const [branch, pr] of Object.entries(published?.prs || {})) pullRequests.set(layerOf(branch), pr)
 const numbers = (list) => list.map((b) => pullRequests.get(b)).filter(Boolean)
-const summaries = () => rounds.map((r) => ({ ...r, reviewed: numbers(r.reviewed), fixed: numbers(r.fixed) }))
-if (!pushed?.pushed) {
-	handBack.push(`Publish: ${pushed?.problem || 'the push agent did not return'}`)
-	return { ready: false, handBack, prs: numbers(branches), rounds: summaries(), reviewers: reviewerStats(), threads }
+if (!published) handBack.push('Publish did not return: the branches of the run are kept under ' + prefix + '/')
+else {
+	if (!published.pushed) handBack.push(`Publish: nothing pushed, the branches of the run are kept under ${prefix}/`)
+	if (published.problem) handBack.push(`Publish: ${published.problem}`)
+	for (const s of published.stale) handBack.push(`Local branch left behind: ${s}`)
+	for (const c of published.checks) if (!c.green) handBack.push(`#${c.pr}: a check is red`)
 }
-// The push succeeded: what follows is replayed on the layers that have a pull request, and the rest goes back to the author
-if (pushed.problem) handBack.push(`Publish: ${pushed.problem}`)
-for (const s of pushed.stale || []) handBack.push(`Local branch left behind: ${s}`)
-const pushedLayers = new Map(pushed.layers.map((l) => [layerOf(l.branch), l]))
-for (const [branch, l] of pushedLayers) if (l.pr) pullRequests.set(branch, l.pr)
-const prOf = (branch) => pullRequests.get(branch)
-// The commit a round read, found again by its index among the commits of the layer as pushed: a rebase changes the SHAs, not the order
-const commitAt = (branch, index) => {
-	const commits = pushedLayers.get(branch)?.commits || []
-	return commits[index - 1] || commits.at(-1)
-}
-
-// The steps GitHub gets, in the order of the run: in each round, the verifier settles the open threads, posts the review of each
-// layer, then the author answers, and resolves when no round follows.
-const steps = []
-for (const { round } of rounds) {
-	for (const t of threads) {
-		for (const p of t.posts.filter((p) => p.round === round && p.by === 'reviewer')) steps.push({ pr: prOf(t.layer), reply: t.id, body: p.body })
-		if (t.resolved?.round === round && t.resolved.by === 'reviewer') steps.push({ pr: prOf(t.layer), resolve: t.id })
-	}
-	for (const branch of branches) {
-		const created = threads.filter((t) => t.round === round && t.layer === branch)
-		if (!created.length) continue
-		const count = (s) => {
-			const n = created.filter((t) => t.severity === s).length
-			return `${n} ${s}${n === 1 ? '' : 's'}`
-		}
-		steps.push({
-			pr: prOf(branch),
-			review: round,
-			commit: commitAt(branch, created[0].index),
-			body: `Review round ${round}: ${count('blocker')}, ${count('suggestion')}, ${count('question')}.`,
-			comments: created.map((t) => ({
-				thread: t.id,
-				path: t.file,
-				line: t.line,
-				readAt: t.sha,
-				body: t.target === t.layer ? t.body : `${t.body}\n\nThe fix belongs to ${prOf(t.target) ? `#${prOf(t.target)}` : `\`${t.target}\``}.`,
-			})),
-		})
-	}
-	for (const t of threads) {
-		for (const p of t.posts.filter((p) => p.round === round && p.by === 'author')) {
-			const fix = p.fix?.index && commitAt(p.fix.layer, p.fix.index)
-			steps.push({ pr: prOf(t.layer), reply: t.id, body: fix ? `${p.body}\n\nFixed in ${fix}.` : p.body })
-		}
-		if (t.resolved?.round === round && t.resolved.by === 'author') steps.push({ pr: prOf(t.layer), resolve: t.id })
-	}
-}
-
-const orphans = steps.filter((s) => !s.pr)
-if (orphans.length) handBack.push(`Publish: ${orphans.length} steps not replayed, their layer has no pull request: ${JSON.stringify(orphans)}`)
-// No layer has a pull request: nothing to replay and no checks to wait for, the orphans above go back to the author
-let replayed = { checks: [] }
-if (branches.some(prOf)) {
-	replayed = await agent(
-		`Replay a local review run on GitHub: run these steps in order, one at a time.\n
-- A step with review posts one review on the pull request: \`gh api repos/{owner}/{repo}/pulls/<pr>/reviews\` with \`commit_id\` \
-set to its commit, \`event: COMMENT\` (GitHub does not let the author request changes on their own pull request), its body, and one \
-inline comment per entry of comments (\`path\`, \`line\`, \`side: RIGHT\`, the body as given). Each comment was written at the line \
-of commit \`readAt\`, which is the same commit before a rebase: when \`git diff --quiet <readAt> <commit> -- <path>\` fails, find the \
-line of the same code at the commit. Then read the ids of its comments (\`gh api repos/{owner}/{repo}/pulls/<pr>/reviews/<id>/comments\`) \
-and of their threads (GraphQL \`reviewThreads\`), and keep them under the thread of each entry. When GitHub refuses a comment on \
-its commit, post it on the head of the pull request, at the line of the same code, and list it in moved.
-- A step with reply answers in that thread (\`gh api repos/{owner}/{repo}/pulls/<pr>/comments/<comment id>/replies\`), with the body as given.
-- A step with resolve resolves that thread (\`resolveReviewThread\`).\n
-Run \`git fetch origin\` first. Do not change any branch. When every step is posted, wait for the checks of each pull request \
-(\`gh pr checks <pr> --watch\`) and report them. Set problem when a step fails.\n
-Pull requests: ${branches
-			.filter(prOf)
-			.map((b) => `\`${b}\` #${prOf(b)}`)
-			.join(', ')}.\n
-Steps: ${JSON.stringify(
-			steps.filter((s) => s.pr),
-			null,
-			2,
-		)}`,
-		{ phase: 'Publish', label: 'publish:replay', schema: REPLAYED, model: 'sonnet' },
-	)
-}
-if (!replayed || replayed.problem) handBack.push(`Publish: ${replayed?.problem || 'the replay agent did not return'}`)
-for (const c of replayed?.checks || []) if (!c.green) handBack.push(`#${c.pr}: a check is red`)
 
 // --- Result: the merge stays manual. The author merges on GitHub, or asks the agent to (docs/conventions/code-review.md#rounds).
 
@@ -786,7 +663,7 @@ return {
 	ready: clean && !handBack.length,
 	handBack,
 	prs: numbers(branches),
-	rounds: summaries(),
+	rounds: rounds.map((r) => ({ ...r, reviewed: numbers(r.reviewed), fixed: numbers(r.fixed) })),
 	reviewers,
-	moved: replayed?.moved || [],
+	moved: published?.moved || [],
 }

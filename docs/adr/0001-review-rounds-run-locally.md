@@ -22,7 +22,7 @@ reader was the next agent.
 
 ## Decision
 
-The rounds run locally, and GitHub gets them once, at the end.
+The rounds run locally, and GitHub gets them at the end, replayed round by round.
 
 - The run works on branches of its own, `review/<bottom branch>/<branch>`, rebased on
   `origin/main` once, before round 1.
@@ -31,10 +31,24 @@ The rounds run locally, and GitHub gets them once, at the end.
   The reviewers and the verifier read the ledger instead of GitHub.
 - The author agent commits each round without pushing. It moves the branches of the run in one
   `git update-ref` transaction, so that a failed round leaves the run as it was.
-- At the end, one agent pushes every layer in one atomic push and opens the pull requests that do
-  not exist yet. A second agent replays the ledger in its order: for each round, the verifier's
-  replies and resolutions, the review of each layer posted with `commit_id` set to the commit the
-  round read, then the replies of the author with their fix commit, and the resolutions.
+- At the end, `scripts/review-stack.ts` replays the ledger. For each round, it pushes the commits
+  the round read, in one atomic push, posts the verifier's replies and resolutions, the review of
+  each layer with `commit_id` set to the commit the round read, then pushes the fix commits and posts
+  the replies of the author, which name their fix commit, and the resolutions. The pull requests
+  that do not exist yet open on the first push.
+- The mechanical steps, git and GitHub commands only, run in that script, not in agents: finding the
+  layers, preparing the branches of the run, and the publication. A workflow script cannot run a
+  command, so a small agent runs it with its input and its hash, which the script checks. An agent
+  steps in only for a rebase conflict.
+
+### Why one push per round
+
+GitHub decides that a comment is outdated when the pull request receives a push that changes its
+line. A first version pushed once and posted every review after the push, on the older commits: no
+push followed them, so GitHub showed none as outdated, although later rounds had changed their lines
+(#509, round 1). Pushing the commits of each round before its review and the fixes after it lets
+GitHub mark them as during a review on GitHub. The first push sets each branch to the commits of
+round 1; the next ones only add commits, so they are not forced.
 
 The pull requests look the same as before: one review per round and per pull request posted with
 `event: COMMENT`, the severity prefixes, one thread per finding, the replies and the resolutions.
@@ -49,20 +63,24 @@ and the pushed one: after a rebase with a conflict, or on a `main` that moved.
 
 ## Consequences
 
-- One push and one CI run per run, instead of one per round. The author agent still runs the
-  type-check, the tests and Biome before each local commit.
+- The pushes all happen in the replay, a few seconds apart. Each one starts a CI run that the next
+  one cancels (`cancel-in-progress`): only the run of the last push goes to the end. The author agent
+  still runs the type-check, the tests and Biome before each local commit.
+- The replay costs no tokens beyond the small agent that starts the script: on the first run of
+  #509, the agents that pushed and replayed cost 805k tokens.
 - Each comment points at the commit it was written on. A line that a later round fixed shows as
   outdated, as it would have on GitHub during the rounds.
-- The timeline of a pull request shows all its commits first, then the reviews and the replies:
-  GitHub dates the commits of one push together. The diff of each comment still shows the commit it
-  was written on.
+- The timeline of a pull request interleaves the commits and the reviews in the order of the run.
+- In a stack, an upper layer is pushed with commits rebased on the final state of the layers below.
+  Between two pushes of the replay, its pull request can show a fix of a lower layer that the lower
+  pull request does not show yet. The last push brings every layer to its final state.
 - The timestamps of the reviews and replies are those of the replay, a few minutes apart, not those
   of the rounds.
 - The work of a run lives only in local branches until the end. A run that stops leaves its
   branches `review/<bottom branch>/*`, and the next run on the same stack refuses to start until
   they are handled.
-- A comment that GitHub refuses on an old commit is posted on the head of the pull request and
-  reported by the run.
+- A comment whose line GitHub refuses, or whose code a conflict changed, is posted on its file
+  (`subject_type: file`) with its line in the text, and reported by the run.
 - A run on pull requests that are already open force-pushes them with a lease on the SHA read at
   the start: a commit pushed by someone else during the run makes the push fail, and the run hands
   back with its branches kept.
@@ -72,8 +90,10 @@ and the pushed one: after a rebase with a conflict, or on a `main` that moved.
 
 - **Keep publishing each round.** Simple, and GitHub shows the real chronology, but it costs a push,
   a CI run and GitHub calls per round, which nobody reads during the run.
-- **Replay with one push per round.** The timeline would interleave the commits and the reviews as
-  they happened, but every push starts a CI run, and the upper layers of a stack would be
-  force-pushed each time a lower layer changes.
+- **Replay after one push.** Fewer CI runs, but GitHub does not mark the comments as outdated, and
+  the timeline shows every commit before the reviews (see "Why one push per round").
+- **Replay with agents.** An agent can push, post and remap lines, but each of its turns reads its
+  whole context again: 805k tokens on the first run of #509, for commands whose order the workflow
+  already knows.
 - **Post only a final review on the head.** One call, but the comments of the earlier rounds would
   sit on code that has changed since, and the history of the answers would be lost.
