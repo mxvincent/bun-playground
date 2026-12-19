@@ -83,7 +83,7 @@ author of the pull request drives them and merges.
    finding of its own. For each kept finding, it chooses the pull request where the fix belongs: the
    lowest layer that introduced the code at fault, which is not always the layer where it was
    raised.
-3. **Publication.** The verifier posts the kept findings on GitHub as one review per pull request,
+3. **Threads.** The verifier opens one thread per kept finding, one review per pull request with
    one inline comment per finding, in the [format below](#comments), so that each finding has a
    thread to answer. The comment goes on the pull request where the fix belongs when the line is in
    its diff, otherwise on the pull request where it was raised, and names the pull request of the
@@ -92,7 +92,9 @@ author of the pull request drives them and merges.
    (`event: COMMENT`); the `blocker:` prefix carries the severity. It also reads the reply of the
    author on each open thread and the code: it resolves a settled thread (the fix resolves the
    finding, or the reason to decline holds), and replies with the point still wrong on the others.
-   A thread the author has not answered yet stays open, without a reply.
+   A thread the author has not answered yet stays open, without a reply. The local agent keeps the
+   threads of every round locally and publishes them at the end of the run, each review on the
+   commit it read (see [Run by the local agent](#run-by-the-local-agent)).
 4. **Answer.** The author answers every comment. A blocker MUST be fixed. A suggestion is fixed or
    declined with a reason. A question gets an answer.
 5. **Next round or merge.**
@@ -111,17 +113,34 @@ The release pull request is out of these rounds: the repository admin merges it 
 ### Run by the local agent
 
 The `review-stack` workflow (`.claude/workflows/review-stack.js`) runs these rounds on a pull
-request or a stack, until it is ready to merge. The reviewers of all pull requests run in parallel;
-one agent verifies and publishes for the whole stack. One author agent answers a round for the whole
-stack, in one worktree of its own: it rebases the bottom layer on an up-to-date base, then fixes the
-layers bottom to top, rebasing each layer on the one below as it goes, so it sees a conflict when it creates it and tests each layer on its real base.
-Then, in one command, it pushes every changed layer in one atomic push, replies in the threads only when
-the push succeeds, and removes its worktree. A reviewer that does not return runs once more.
-No workflow merges. The `deliver` workflow (`.claude/workflows/deliver.js`) starts from the need: it
-creates the issues, implements them, opens the pull requests and runs `review-stack` on each stack.
-Its agents also work in worktrees of their own, removed in the same command as their last push.
-The agent hands back to the author when a pull request misses a review, when a finding needs a product
-decision, when a conflict or a red check resists a fix, or when a third round still raises a blocker.
+request, a stack, or committed branches that have no pull request yet, until it is ready to merge.
+The rounds run locally, and GitHub gets them once, at the end (see
+[ADR 0001](../adr/0001-review-rounds-run-locally.md)):
+
+- **Prepare.** The run copies each branch to a branch of its own, `review/<bottom branch>/<branch>`,
+  and rebases the stack on an up-to-date `origin/main`, once.
+- **Rounds.** The reviewers of all layers run in parallel and read the commits of the run. One agent
+  verifies for the whole stack and posts nothing: the workflow keeps the threads, the replies and the
+  resolutions in a ledger, with the commit each review read. One author agent answers a round for
+  the whole stack, in one worktree of its own: it fixes the layers bottom to top, rebasing each layer
+  on the one below as it goes, so it sees a conflict when it creates it and tests each layer on its
+  real base. It commits on branches of the round and moves the branches of the run in one
+  transaction, so that a failed round leaves the run as it was. It pushes nothing.
+- **Publish.** One agent rebases the stack again when `main` moved, pushes every layer in one atomic
+  push, and opens the pull requests that do not exist yet. Then the rounds are replayed in their
+  order: each review is posted on the commit it read (`commit_id`), so that a line fixed later shows
+  as outdated; the replies name their fix commit; the settled threads are resolved. The commits of a
+  layer keep their order through a rebase, so the commit a round read is found again by its index.
+  Last, the agent waits for the checks of each pull request.
+
+A reviewer that does not return runs once more. No workflow merges. The `deliver` workflow
+(`.claude/workflows/deliver.js`) starts from the need: it creates the issues, implements them on
+local branches and runs `review-stack` on each stack, which opens the pull requests. Its agents also
+work in worktrees of their own, removed once they have committed. The agent hands back to the author
+when a layer misses a review, when a finding needs a product decision, when a conflict or a red check
+resists a fix, or when a third round still raises a blocker. It publishes what the rounds did in
+every case, so that the author finds the open threads on GitHub; when the push fails, it keeps the
+branches of the run and returns the ledger.
 
 After a run, before the approval, the agent posts a summary on each pull request of the stack: the
 findings of each round, and the time and the tokens of each step, with the same data as JSON in an
