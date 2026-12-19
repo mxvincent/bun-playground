@@ -78,7 +78,7 @@ const HEADS = {
 	items: {
 		type: 'object',
 		properties: {
-			branch: { type: 'string' },
+			branch: { type: 'string', description: 'The branch of the layer, without the prefix of the run' },
 			head: { type: 'string', description: 'SHA of the branch of the run' },
 			commits: { type: 'integer', description: 'Commits of the layer: `git rev-list --count <base of the run>..<branch of the run>`' },
 		},
@@ -150,7 +150,7 @@ const FIXED = {
 			items: {
 				type: 'object',
 				properties: {
-					branch: { type: 'string' },
+					branch: { type: 'string', description: 'The branch of the layer, without the prefix of the run' },
 					fixCommit: { type: ['string', 'null'] },
 					rangeDiff: {
 						type: ['string', 'null'],
@@ -271,6 +271,8 @@ const prefix = `review/${branches[0]}`
 const run = (branch) => `${prefix}/${branch}`
 // The base of a layer in the run: origin/main for the bottom one, the branch of the run below for the others
 const baseOf = (i) => (i === 0 ? 'origin/main' : run(branches[i - 1]))
+// An agent may name a layer by its branch of the run, or of the round: the ledger keys it by its own branch
+const layerOf = (name) => branches.find((b) => name === b || name.endsWith(`/${b}`)) || name
 const runBases = branches.map((b, i) => `\`${run(b)}\` on \`${baseOf(i)}\``).join(', ')
 // `setup` copies the git-ignored local configs of the main checkout and installs the dependencies, with the script of an up-to-date
 // origin/main: a branch under review may not hold it yet. Until origin/main holds the script, the agent installs the dependencies only.
@@ -303,8 +305,12 @@ if (!prepared || prepared.problem) {
 	return { ready: false, handBack: [prepared?.problem || 'The prepare agent did not return'] }
 }
 // Head and number of commits of each layer: a comment goes on the commit the round read, found again after the push by its index
-const heads = new Map(prepared.heads.map((h) => [h.branch, { sha: h.head, commits: h.commits }]))
-const remote = new Map(prepared.remote.map((r) => [r.branch, r.sha]))
+const heads = new Map(prepared.heads.map((h) => [layerOf(h.branch), { sha: h.head, commits: h.commits }]))
+const remote = new Map(prepared.remote.map((r) => [layerOf(r.branch), r.sha]))
+const unknown = branches.filter((b) => !heads.has(b))
+if (unknown.length) {
+	return { ready: false, handBack: [`Prepare gave no head for ${unknown.join(', ')}: the branches of the run are kept under ${prefix}/`] }
+}
 
 // --- Ledger: every thread of the run, with its conversation, in the order GitHub gets it at the end
 
@@ -422,10 +428,10 @@ raised it:\n${JSON.stringify(
 			return {
 				...finding,
 				foundBy: foundBy.get(index) || finding.foundBy,
-				kept: Boolean(verdict?.confirmed) && branches.includes(verdict.postOn || finding.layer),
+				kept: Boolean(verdict?.confirmed) && branches.includes(layerOf(verdict.postOn || finding.layer)),
 				thread: verdict?.thread || null,
-				target: verdict?.target || finding.layer,
-				postOn: verdict?.postOn || finding.layer,
+				target: layerOf(verdict?.target || finding.layer),
+				postOn: layerOf(verdict?.postOn || finding.layer),
 				line: verdict?.line || finding.line,
 			}
 		})
@@ -588,7 +594,8 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 		break
 	}
 	const fixCommits = new Map()
-	for (const l of fixed.layers) {
+	const fixedLayers = fixed.layers.map((l) => ({ ...l, branch: layerOf(l.branch) }))
+	for (const l of fixedLayers) {
 		heads.set(l.branch, { sha: l.head, commits: l.commits })
 		// The fix commit is the last commit of its layer: its index finds it again after the push
 		if (l.fixCommit) fixCommits.set(l.branch, l.commits)
@@ -603,7 +610,7 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 		if (!verified.blockers) thread.resolved = { round, by: 'author' }
 	}
 	if (handBack.length) break
-	changed = new Map(fixed.layers.filter((l) => l.fixCommit || l.rangeDiff).map((l) => [l.branch, l]))
+	changed = new Map(fixedLayers.filter((l) => l.fixCommit || l.rangeDiff).map((l) => [l.branch, l]))
 	summary.fixed = [...changed.keys()]
 	clean = !verified.blockers
 }
@@ -644,7 +651,7 @@ if (!pushed || pushed.problem) {
 	handBack.push(`Publish: ${pushed?.problem || 'the push agent did not return'}`)
 	return { ready: false, handBack, prs: [], rounds, reviewers: reviewerStats(), threads }
 }
-const pushedLayers = new Map(pushed.layers.map((l) => [l.branch, l]))
+const pushedLayers = new Map(pushed.layers.map((l) => [layerOf(l.branch), l]))
 const prOf = (branch) => pushedLayers.get(branch)?.pr
 // The commit a round read, found again by its index among the commits of the layer as pushed: a rebase changes the SHAs, not the order
 const commitAt = (branch, index) => {
