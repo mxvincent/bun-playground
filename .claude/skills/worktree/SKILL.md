@@ -23,7 +23,7 @@ worktree that holds this skill. The script acts on the worktrees of the main che
 | --- | --- |
 | `add <branch> [base]` | Creates `.claude/worktrees/<branch>`. Checks out the local branch, or tracks `origin/<branch>`, or creates the branch from `base` (default `origin/main`). Then runs `setup`. |
 | `setup [path]` | Copies the local configs of the main checkout that the worktree does not have yet (it keeps its own), and runs `bun install --frozen-lockfile`. Use it on a worktree made by `git worktree add` (for example by a workflow). |
-| `remove <branch\|path> [--force]` | Removes the worktree. Refuses when it has changes, unless `--force`. Deletes the local branch when its tip is in `origin/main`, or when its pull request is merged (squash merge) at the same tip. A path is read as a path only when it holds a `/` (or is `.`) and names a worktree; anything else is a branch. |
+| `remove <branch\|path> [--force]` | Removes the worktree. Refuses when it has changes, unless `--force`. Also clears a worktree whose directory was deleted. Deletes the local branch when its tip is in `origin/main`, or when its pull request is merged (squash merge) at the same tip; keeps the default branch. A path is read as a path only when it holds a `/` (or is `.`) and names a worktree; anything else is a branch, and must be the branch of the worktree at its path. |
 | `list` | Lists the worktrees. |
 
 The local configs are the git-ignored `.env`, `*.env`, `config.json`, `config.*.json` and

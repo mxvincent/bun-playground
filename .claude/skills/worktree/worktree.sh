@@ -30,6 +30,14 @@ path_of() { # <branch|path> → worktree path; a path is read only when it names
 	fi
 }
 
+registered() { # <path> → branch of the worktree registered at this path (empty when detached); fails when none is
+	git -C "$main" worktree list --porcelain | awk -v wt="worktree $1" '
+		$0 == wt { found = 1; next }
+		found && /^branch / { sub(/^branch refs\/heads\//, ""); print; exit }
+		found && /^$/ { exit }
+		END { exit !found }'
+}
+
 configs() { # git-ignored local configs of the main checkout, one path per line
 	git -C "$main" ls-files --others --ignored --exclude-standard --directory |
 		grep -E '(^|/)(\.env|[^/]+\.env|config\.json|config\.[^/]+\.json|settings\.local\.json)$' |
@@ -39,12 +47,14 @@ configs() { # git-ignored local configs of the main checkout, one path per line
 setup() { # <path>
 	local wt=$1 file
 	if [[ $(cd "$wt" && pwd -P) != $(cd "$main" && pwd -P) ]]; then
-		for file in $(configs); do
+		# One path per line: a path may hold spaces.
+		while IFS= read -r file; do
+			[[ -n "$file" ]] || continue
 			if [[ -e "$wt/$file" ]]; then echo "kept    $file"; continue; fi
 			mkdir -p "$wt/$(dirname "$file")"
 			cp -c "$main/$file" "$wt/$file" 2>/dev/null || cp "$main/$file" "$wt/$file"
 			echo "config  $file"
-		done
+		done < <(configs)
 	fi
 	(cd "$wt" && bun install --frozen-lockfile 2>&1 | tail -1 | sed 's/^/deps    /')
 }
@@ -52,6 +62,8 @@ setup() { # <path>
 add() { # <branch> [base]
 	local branch=${1:?branch required} base=${2:-origin/main} wt
 	wt=$(slug_path "$branch")
+	# A worktree whose directory was deleted stays registered, and git would refuse its path.
+	git -C "$main" worktree prune
 	if [[ -d "$wt" ]]; then
 		# A leftover directory is not a worktree: git would answer for the main checkout around it.
 		[[ $(git -C "$wt" rev-parse --show-toplevel 2>/dev/null) == $(cd "$wt" && pwd -P) ]] ||
@@ -77,10 +89,17 @@ add() { # <branch> [base]
 }
 
 remove() { # <branch|path> [--force]
-	local wt branch tip pr
+	local wt branch tip pr default
 	wt=$(path_of "${1:?branch or path required}")
-	[[ -d "$wt" ]] || die "no worktree at $wt"
-	branch=$(git -C "$wt" branch --show-current)
+	# The branch comes from git, not from the directory: the directory may be gone.
+	if ! branch=$(registered "$wt"); then
+		[[ -d "$wt" ]] && die "not a worktree: $wt (delete the leftover directory)"
+		die "no worktree at $wt"
+	fi
+	# Two branches can share a path (`feat/login` and `feat-login`): remove it only for its branch.
+	if [[ $wt == "$(slug_path "$1")" && $branch != "$1" ]]; then
+		die "$wt holds another branch than $1"
+	fi
 	local force=(); [[ ${2:-} == --force ]] && force=(--force)
 	# The worktree may be the current directory: run the rest from the main checkout.
 	cd "$main"
@@ -88,6 +107,12 @@ remove() { # <branch|path> [--force]
 	git worktree remove ${force[@]+"${force[@]}"} "$wt" || exit 1
 	echo "removed $wt"
 	[[ -n "$branch" ]] || return 0
+	# The default branch is an ancestor of itself: keep it, with its upstream.
+	default=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)
+	if [[ $branch == "${default#origin/}" ]]; then
+		echo "kept    branch $branch (default branch)"
+		return
+	fi
 	git fetch --quiet origin || true
 	tip=$(git rev-parse "refs/heads/$branch")
 	if git merge-base --is-ancestor "$tip" origin/main 2>/dev/null; then
