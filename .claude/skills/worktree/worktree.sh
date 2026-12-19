@@ -30,11 +30,6 @@ path_of() { # <branch|path> → worktree path; a path is read only when it names
 	fi
 }
 
-locked() { # <path> → whether git records the worktree as locked
-	git -C "$main" worktree list --porcelain |
-		awk -v wt="worktree $1" '/^worktree /{f=($0==wt)} f&&/^locked/{found=1} END{exit !found}'
-}
-
 configs() { # git-ignored local configs of the main checkout, one path per line
 	git -C "$main" ls-files --others --ignored --exclude-standard --directory |
 		grep -E '(^|/)(\.env|[^/]+\.env|config\.json|config\.[^/]+\.json|settings\.local\.json)$' |
@@ -79,14 +74,8 @@ remove() { # <branch|path> [--force]
 	local force=(); [[ ${2:-} == --force ]] && force=(--force)
 	# The worktree may be the current directory: run the rest from the main checkout.
 	cd "$main"
-	if ! git worktree remove ${force[@]+"${force[@]}"} "$wt"; then
-		# git names the cause; the hint is only for the one --force solves: a dirty, unlocked linked worktree.
-		if [[ ${#force[@]} -eq 0 && $(cd "$wt" && pwd -P) != $(pwd -P) ]] && ! locked "$wt" &&
-			[[ -n $(git -C "$wt" status --porcelain 2>/dev/null) ]]; then
-			echo "worktree: commit the changes of $wt, or pass --force" >&2
-		fi
-		exit 1
-	fi
+	# git names the cause, and suggests --force itself when the worktree has changes.
+	git worktree remove ${force[@]+"${force[@]}"} "$wt" || exit 1
 	echo "removed $wt"
 	[[ -n "$branch" ]] || return 0
 	git fetch --quiet origin || true
