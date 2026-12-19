@@ -309,6 +309,12 @@ Do not change the working tree and do not check out a branch: read files with \`
 // tests each layer on its real base. Then one command pushes, replies, and removes the worktree, which a worktree of the harness
 // would leave behind with the commits.
 // The worktree and the branches are named after the run, so that runs on other stacks in parallel (deliver) keep theirs.
+// `setup` copies the git-ignored local configs of the main checkout and installs the dependencies, with the script of an up-to-date
+// origin/main: a branch under review may not hold it yet. Until origin/main holds the script, the agent installs the dependencies only.
+// The script runs from a variable, where `bash <(git show …)` would run an empty script and return 0 when it is missing.
+const setup =
+	'if script=$(git show origin/main:.claude/skills/worktree/worktree.sh 2>/dev/null); then bash -c "$script" worktree.sh setup; else bun install --frozen-lockfile; fi'
+
 function fix(round, touched, resolve) {
 	const wt = `.claude/worktrees/fix-${prs[0].number}-r${round}`
 	const prefix = `review/${prs[0].number}-r${round}`
@@ -320,7 +326,7 @@ Start every command with \`cd ${wt} &&\`, except the first one, which also remov
 cd ${wt}\`. Record the SHA of \`origin/<branch>\` of every pull request, and of \`origin/${prs[0].base}\`. List the unresolved \
 review threads of every pull request (GraphQL \`reviewThreads\`): a thread is answered in the layer its comment names ("The fix belongs to #<n>."), otherwise in its own.\n
 For each pull request, bottom to top:
-1. \`git switch -C ${prefix}/<branch> origin/<branch> && bun install --frozen-lockfile\`. Rebase the bottom layer on its base \
+1. \`git switch -C ${prefix}/<branch> origin/<branch> && ${setup}\`. Rebase the bottom layer on its base \
 (\`git rebase origin/${prs[0].base}\`), as docs/conventions/commits-and-branches.md#commits-on-a-branch requires before a push. \
 Rebase every other layer on the layer below when that one changed in this round, by its fix or by a rebase: \
 \`git rebase --onto ${prefix}/<branch below> <recorded SHA of the branch below>\`. Resolve a conflict there, with the context of \

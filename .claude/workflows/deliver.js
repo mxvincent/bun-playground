@@ -101,6 +101,11 @@ log(`Delivering ${stacks.map((s) => s.map((n) => `#${n}`).join(' <- ')).join(', 
 // Each agent works in a worktree of its own and removes it in the same command as its last push: a worktree of the harness
 // would stay behind with the commit (docs/conventions/code-review.md#run-by-the-local-agent).
 const cleanUp = (wt) => `cd - >/dev/null && git worktree remove --force ${wt}`
+// Copies the git-ignored local configs of the main checkout and installs the dependencies, with the script of an up-to-date
+// origin/main: the base branch may not hold it yet. Until origin/main holds the script, the agent installs the dependencies only.
+// The script runs from a variable, where `bash <(git show …)` would run an empty script and return 0 when it is missing.
+const setup =
+	'if script=$(git show origin/main:.claude/skills/worktree/worktree.sh 2>/dev/null); then bash -c "$script" worktree.sh setup; else bun install --frozen-lockfile; fi'
 
 async function implementStack(issues, index) {
 	const layers = []
@@ -109,8 +114,8 @@ async function implementStack(issues, index) {
 		const wt = `.claude/worktrees/implement-${issue}`
 		const done = await agent(
 			`Implement issue #${issue} (\`gh issue view ${issue} --comments\`), and only it. Start every command with \`cd ${wt} &&\`, \
-except the first one: \`git fetch origin && git worktree add -b ${issue}-<slug> ${wt} origin/${base} && cd ${wt} && bun install \
---frozen-lockfile\`, where the slug is a short kebab-case summary of the issue title. Follow the conventions of docs/conventions/ \
+except the first one: \`git fetch origin && git worktree add -b ${issue}-<slug> ${wt} origin/${base} && cd ${wt} && ${setup}\`, \
+where the slug is a short kebab-case summary of the issue title. Follow the conventions of docs/conventions/ \
 that govern the files you touch; write the tests that testing.md asks for, and a changeset when versioning.md asks for one. Before \
 committing, the type-check and the tests of the workspaces you touched and \`bunx biome check --write .\` must pass. Make one commit \
 whose message follows "Commit messages" and carries \`Closes #${issue}\`, then, in one command: \`git push -u origin <branch> && \
