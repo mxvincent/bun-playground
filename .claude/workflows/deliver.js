@@ -102,9 +102,10 @@ log(`Delivering ${stacks.map((s) => s.map((n) => `#${n}`).join(' <- ')).join(', 
 // would stay behind with the commit (docs/conventions/code-review.md#run-by-the-local-agent).
 const cleanUp = (wt) => `cd - >/dev/null && git worktree remove --force ${wt}`
 // Copies the git-ignored local configs of the main checkout and installs the dependencies, with the script of an up-to-date
-// origin/main: the base branch may not hold it yet.
-// A missing script fails the chain, where `bash <(git show …)` would run an empty script and return 0.
-const setup = 'script=$(git show origin/main:.claude/skills/worktree/worktree.sh) && bash -c "$script" worktree.sh setup'
+// origin/main: the base branch may not hold it yet. Until origin/main holds the script, the agent installs the dependencies only.
+// The script runs from a variable, where `bash <(git show …)` would run an empty script and return 0 when it is missing.
+const setup =
+	'if script=$(git show origin/main:.claude/skills/worktree/worktree.sh 2>/dev/null); then bash -c "$script" worktree.sh setup; else bun install --frozen-lockfile; fi'
 
 async function implementStack(issues, index) {
 	const layers = []

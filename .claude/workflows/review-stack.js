@@ -310,9 +310,10 @@ Do not change the working tree and do not check out a branch: read files with \`
 // would leave behind with the commits.
 // The worktree and the branches are named after the run, so that runs on other stacks in parallel (deliver) keep theirs.
 // `setup` copies the git-ignored local configs of the main checkout and installs the dependencies, with the script of an up-to-date
-// origin/main: a branch under review may not hold it yet.
-// A missing script fails the chain, where `bash <(git show …)` would run an empty script and return 0.
-const setup = 'script=$(git show origin/main:.claude/skills/worktree/worktree.sh) && bash -c "$script" worktree.sh setup'
+// origin/main: a branch under review may not hold it yet. Until origin/main holds the script, the agent installs the dependencies only.
+// The script runs from a variable, where `bash <(git show …)` would run an empty script and return 0 when it is missing.
+const setup =
+	'if script=$(git show origin/main:.claude/skills/worktree/worktree.sh 2>/dev/null); then bash -c "$script" worktree.sh setup; else bun install --frozen-lockfile; fi'
 
 function fix(round, touched, resolve) {
 	const wt = `.claude/worktrees/fix-${prs[0].number}-r${round}`
