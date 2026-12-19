@@ -201,7 +201,7 @@ export const planReplay = (input: PublishInput, commits: Record<string, string[]
 
 // --- Commands
 
-type Result = { ok: boolean; out: string; err: string }
+export type Result = { ok: boolean; out: string; err: string }
 
 const run = (command: string[], options: { cwd?: string; stdin?: string; timeout?: number } = {}): Result => {
 	const result = Bun.spawnSync(command, {
@@ -303,12 +303,12 @@ type ReviewThreadNode = {
 
 type ReviewThreadPage = {
 	data: { repository: { pullRequest: { reviewThreads: { nodes: ReviewThreadNode[] } } } }
-}[]
+}
 
 const reviewThreads = (repository: string, pr: number): ReviewThreadNode[] => {
 	const [owner, name] = repository.split('/')
 	// A pull request can hold more than the 100 threads of a page: gh follows `endCursor`
-	const pages = ghJson<ReviewThreadPage>([
+	const pages = ghJson<ReviewThreadPage[]>([
 		'api',
 		'graphql',
 		'--paginate',
@@ -451,7 +451,7 @@ type Published = {
 	pushed: boolean
 	prs: Record<string, number>
 	moved: { thread: string; reason: string }[]
-	checks: { pr: number; state: 'green' | 'red' | 'pending' }[]
+	checks: { pr: number; state: ChecksState }[]
 	stale: string[]
 	problem: string
 }
@@ -496,19 +496,42 @@ const openPullRequest = (layer: Layer, base: string, firstCommit: string): numbe
 }
 
 /**
- * The state of the checks of a pull request, waiting for them until `deadline`. `gh pr checks` exits
- * with 8 while a check is pending.
+ * The state of the checks of a pull request, from `gh pr checks --json bucket`: `none` when GitHub
+ * reports no check on the head (none started yet, or the pull request conflicts with its base),
+ * `unknown` when `gh` failed for another reason (network, rate limit).
  */
-const waitForChecks = (pr: number, deadline: number): 'green' | 'red' | 'pending' => {
-	const remaining = deadline - Date.now()
-	if (
-		remaining > 0 &&
-		run(['gh', 'pr', 'checks', String(pr), '--watch', '--interval', '10'], { timeout: remaining }).ok
-	) {
-		return 'green'
+export type ChecksState = 'green' | 'red' | 'pending' | 'none' | 'unknown'
+
+export const checksState = (result: Result): ChecksState => {
+	if (!result.ok) {
+		return /no checks reported/.test(result.err) ? 'none' : 'unknown'
 	}
-	const status = Bun.spawnSync(['gh', 'pr', 'checks', String(pr)], { stdin: 'ignore' }).exitCode
-	return status === 0 ? 'green' : status === 8 ? 'pending' : 'red'
+	const buckets = (JSON.parse(result.out || '[]') as { bucket: string }[]).map((check) => check.bucket)
+	if (buckets.length === 0) {
+		return 'none'
+	}
+	if (buckets.some((bucket) => bucket === 'fail' || bucket === 'cancel')) {
+		return 'red'
+	}
+	return buckets.includes('pending') ? 'pending' : 'green'
+}
+
+const readChecks = (pr: number): ChecksState => checksState(run(['gh', 'pr', 'checks', String(pr), '--json', 'bucket']))
+
+/** The state of the checks of a pull request, waiting for them until `deadline`. */
+const waitForChecks = (pr: number, deadline: number): ChecksState => {
+	let state = readChecks(pr)
+	// GitHub registers the checks of a pushed head a few seconds after the push
+	for (let attempt = 0; state === 'none' && attempt < 6 && Date.now() < deadline; attempt++) {
+		Bun.sleepSync(10_000)
+		state = readChecks(pr)
+	}
+	const remaining = deadline - Date.now()
+	if (state === 'pending' && remaining > 0) {
+		run(['gh', 'pr', 'checks', String(pr), '--watch', '--interval', '10'], { timeout: remaining })
+		state = readChecks(pr)
+	}
+	return state
 }
 
 /** Waits until GitHub shows `head` as the head of the pull request: a review on a commit it does not know yet fails. */

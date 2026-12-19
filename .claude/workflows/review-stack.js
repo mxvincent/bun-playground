@@ -215,7 +215,7 @@ const PUBLISHED = {
 			type: 'array',
 			items: {
 				type: 'object',
-				properties: { pr: { type: 'integer' }, state: { type: 'string', enum: ['green', 'red', 'pending'] } },
+				properties: { pr: { type: 'integer' }, state: { type: 'string', enum: ['green', 'red', 'pending', 'none', 'unknown'] } },
 				required: ['pr', 'state'],
 			},
 		},
@@ -659,6 +659,8 @@ else {
 	for (const c of published.checks) {
 		if (c.state === 'red') handBack.push(`#${c.pr}: a check is red`)
 		else if (c.state === 'pending') handBack.push(`#${c.pr}: a check is still pending`)
+		else if (c.state === 'none') handBack.push(`#${c.pr}: no check reported (a conflict with the base stops them)`)
+		else if (c.state === 'unknown') handBack.push(`#${c.pr}: the state of the checks could not be read`)
 	}
 }
 

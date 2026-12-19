@@ -1,5 +1,16 @@
 import { describe, expect, test } from 'bun:test'
-import { type Action, hashText, mapLine, type PublishInput, parseIssue, planReplay, type Thread } from './review-stack'
+import {
+	type Action,
+	type ChecksState,
+	checksState,
+	hashText,
+	mapLine,
+	type PublishInput,
+	parseIssue,
+	planReplay,
+	type Result,
+	type Thread
+} from './review-stack'
 
 describe('hashText()', () => {
 	test('returns the FNV-1a hash of the text, in eight hexadecimal digits', () => {
@@ -9,6 +20,30 @@ describe('hashText()', () => {
 
 	test('hashes a character outside the basic plane by its code point', () => {
 		expect(hashText('🤖')).not.toBe(hashText('?'))
+	})
+})
+
+describe('checksState()', () => {
+	const checks = (...buckets: string[]) => ({
+		ok: true,
+		out: JSON.stringify(buckets.map((bucket) => ({ bucket }))),
+		err: ''
+	})
+
+	test.each<{ result: Result; state: ChecksState; description: string }>([
+		{ result: checks('pass', 'skipping'), state: 'green', description: 'passed and skipped checks' },
+		{ result: checks('pass', 'fail'), state: 'red', description: 'a failed check' },
+		{ result: checks('pass', 'cancel'), state: 'red', description: 'a cancelled check' },
+		{ result: checks('pass', 'pending'), state: 'pending', description: 'a pending check' },
+		{ result: checks(), state: 'none', description: 'an empty list' },
+		{
+			result: { ok: false, out: '', err: "no checks reported on the '510-foo' branch" },
+			state: 'none',
+			description: 'no check reported on the head'
+		},
+		{ result: { ok: false, out: '', err: 'HTTP 502' }, state: 'unknown', description: 'a failed `gh` call' }
+	])('returns $state for $description', ({ result, state }) => {
+		expect(checksState(result)).toBe(state)
 	})
 })
 
