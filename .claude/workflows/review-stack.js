@@ -213,7 +213,11 @@ const PUBLISHED = {
 		},
 		checks: {
 			type: 'array',
-			items: { type: 'object', properties: { pr: { type: 'integer' }, green: { type: 'boolean' } }, required: ['pr', 'green'] },
+			items: {
+				type: 'object',
+				properties: { pr: { type: 'integer' }, state: { type: 'string', enum: ['green', 'red', 'pending'] } },
+				required: ['pr', 'state'],
+			},
 		},
 		stale: { type: 'array', items: { type: 'string' } },
 		problem: { type: 'string' },
@@ -649,10 +653,13 @@ for (const [branch, pr] of Object.entries(published?.prs || {})) pullRequests.se
 const numbers = (list) => list.map((b) => pullRequests.get(b)).filter(Boolean)
 if (!published) handBack.push('Publish did not return: the branches of the run are kept under ' + prefix + '/')
 else {
-	if (!published.pushed) handBack.push(`Publish: nothing pushed, the branches of the run are kept under ${prefix}/`)
+	if (!published.pushed) handBack.push(`Publish: a push failed, the branches of the run are kept under ${prefix}/`)
 	if (published.problem) handBack.push(`Publish: ${published.problem}`)
 	for (const s of published.stale) handBack.push(`Local branch left behind: ${s}`)
-	for (const c of published.checks) if (!c.green) handBack.push(`#${c.pr}: a check is red`)
+	for (const c of published.checks) {
+		if (c.state === 'red') handBack.push(`#${c.pr}: a check is red`)
+		else if (c.state === 'pending') handBack.push(`#${c.pr}: a check is still pending`)
+	}
 }
 
 // --- Result: the merge stays manual. The author merges on GitHub, or asks the agent to (docs/conventions/code-review.md#rounds).

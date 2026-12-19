@@ -255,7 +255,8 @@ const listCommits = (prefix: string, branches: string[]): Record<string, string[
 /**
  * Rebases the branches of the run, bottom to top: the bottom one on origin/main, each other one on
  * the branch of the run below, from `previous`, the head of that branch before its rebase. Returns
- * the layer of a conflict, after it aborts the rebase.
+ * the layer of a conflict, after it aborts the rebase and puts every branch of the run back on its
+ * head in `previous`: the run stays on its old base, whole.
  */
 const rebaseStack = (prefix: string, branches: string[], previous: Record<string, string>): string | null => {
 	const worktree = join(mainCheckout(), '.claude', 'worktrees', `rebase-${branches[0]}`)
@@ -263,6 +264,7 @@ const rebaseStack = (prefix: string, branches: string[], previous: Record<string
 	if (!git('worktree', 'add', '--detach', worktree, 'origin/main').ok) {
 		return branches[0] ?? null
 	}
+	let conflict: string | null = null
 	try {
 		for (const [index, branch] of branches.entries()) {
 			const below = branches[index - 1]
@@ -272,17 +274,24 @@ const rebaseStack = (prefix: string, branches: string[], previous: Record<string
 				: gitIn(worktree, 'rebase', 'origin/main')
 			if (!rebase.ok) {
 				gitIn(worktree, 'rebase', '--abort')
-				return branch
+				conflict = branch
+				break
 			}
 		}
-		return null
 	} finally {
 		gitIn(worktree, 'switch', '--detach')
 		git('worktree', 'remove', '--force', worktree)
 	}
+	if (conflict) {
+		for (const branch of branches) {
+			git('branch', '-f', runBranch(prefix, branch), previous[branch] ?? '')
+		}
+	}
+	return conflict
 }
 
-type Thread0 = { branch: string; path: string; line: number | null; body: string }
+/** An unresolved thread already on a pull request before the run, given to the reviewers as context */
+type OpenThread = { branch: string; path: string; line: number | null; body: string }
 
 type ReviewThreadNode = {
 	id: string
@@ -292,13 +301,20 @@ type ReviewThreadNode = {
 	comments: { nodes: { databaseId: number; body: string }[] }
 }
 
+type ReviewThreadPage = {
+	data: { repository: { pullRequest: { reviewThreads: { nodes: ReviewThreadNode[] } } } }
+}[]
+
 const reviewThreads = (repository: string, pr: number): ReviewThreadNode[] => {
 	const [owner, name] = repository.split('/')
-	const data = ghJson<{ data: { repository: { pullRequest: { reviewThreads: { nodes: ReviewThreadNode[] } } } } }>([
+	// A pull request can hold more than the 100 threads of a page: gh follows `endCursor`
+	const pages = ghJson<ReviewThreadPage>([
 		'api',
 		'graphql',
+		'--paginate',
+		'--slurp',
 		'-f',
-		`query=query($owner: String!, $name: String!, $pr: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $pr) { reviewThreads(first: 100) { nodes { id isResolved path line comments(first: 1) { nodes { databaseId body } } } } } } }`,
+		`query=query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) { repository(owner: $owner, name: $name) { pullRequest(number: $pr) { reviewThreads(first: 100, after: $endCursor) { nodes { id isResolved path line comments(first: 1) { nodes { databaseId body } } } pageInfo { hasNextPage endCursor } } } } }`,
 		'-F',
 		`owner=${owner}`,
 		'-F',
@@ -306,13 +322,13 @@ const reviewThreads = (repository: string, pr: number): ReviewThreadNode[] => {
 		'-F',
 		`pr=${pr}`
 	])
-	return data?.data.repository.pullRequest.reviewThreads.nodes ?? []
+	return (pages ?? []).flatMap((page) => page.data.repository.pullRequest.reviewThreads.nodes)
 }
 
 const repositoryName = (): string => gh('repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner').out
 
 type DiscoverInput = { prs?: number[]; layers?: { issue: number; branch: string }[] }
-type Discovered = { problem: string; layers: (Layer & { base: string })[]; threads: Thread0[] }
+type Discovered = { problem: string; layers: (Layer & { base: string })[]; threads: OpenThread[] }
 
 const discover = (input: DiscoverInput): Discovered => {
 	git('fetch', '--quiet', 'origin')
@@ -345,7 +361,7 @@ const discover = (input: DiscoverInput): Discovered => {
 	}
 	const repository = repositoryName()
 	const layers: Discovered['layers'] = []
-	const threads: Thread0[] = []
+	const threads: OpenThread[] = []
 	for (const number of numbers) {
 		const pr = ghJson<{ headRefName: string; baseRefName: string; state: string; body: string }>([
 			'pr',
@@ -431,15 +447,22 @@ const prepare = (input: PrepareInput): Prepared => {
 }
 
 type Published = {
+	/** No push failed: origin holds every commit of the run, possibly with nothing to push */
 	pushed: boolean
 	prs: Record<string, number>
 	moved: { thread: string; reason: string }[]
-	checks: { pr: number; green: boolean }[]
+	checks: { pr: number; state: 'green' | 'red' | 'pending' }[]
 	stale: string[]
 	problem: string
 }
 
 const FOOTER = '🤖 Generated with [Claude Code](https://claude.com/claude-code)'
+
+/**
+ * The time publish may take, waits included: the agent that runs the script stops it after 600 s, and
+ * the output must come before.
+ */
+const PUBLISH_BUDGET_IN_MILLISECONDS = 540_000
 
 /** Opens the pull request of a layer, from its first commit, with the assignee and the labels of its issue. */
 const openPullRequest = (layer: Layer, base: string, firstCommit: string): number | null => {
@@ -472,9 +495,25 @@ const openPullRequest = (layer: Layer, base: string, firstCommit: string): numbe
 	return number ? Number(number) : null
 }
 
+/**
+ * The state of the checks of a pull request, waiting for them until `deadline`. `gh pr checks` exits
+ * with 8 while a check is pending.
+ */
+const waitForChecks = (pr: number, deadline: number): 'green' | 'red' | 'pending' => {
+	const remaining = deadline - Date.now()
+	if (
+		remaining > 0 &&
+		run(['gh', 'pr', 'checks', String(pr), '--watch', '--interval', '10'], { timeout: remaining }).ok
+	) {
+		return 'green'
+	}
+	const status = Bun.spawnSync(['gh', 'pr', 'checks', String(pr)], { stdin: 'ignore' }).exitCode
+	return status === 0 ? 'green' : status === 8 ? 'pending' : 'red'
+}
+
 /** Waits until GitHub shows `head` as the head of the pull request: a review on a commit it does not know yet fails. */
-const waitForHead = (repository: string, pr: number, head: string): boolean => {
-	for (let attempt = 0; attempt < 30; attempt++) {
+const waitForHead = (repository: string, pr: number, head: string, deadline: number): boolean => {
+	for (let attempt = 0; attempt < 30 && Date.now() < deadline; attempt++) {
 		if (gh('api', `repos/${repository}/pulls/${pr}`, '-q', '.head.sha').out === head) {
 			return true
 		}
@@ -484,9 +523,10 @@ const waitForHead = (repository: string, pr: number, head: string): boolean => {
 }
 
 const publish = (input: PublishInput): Published => {
+	const deadline = Date.now() + PUBLISH_BUDGET_IN_MILLISECONDS
 	const { prefix } = input
 	const branches = input.layers.map((layer) => layer.branch)
-	const result: Published = { pushed: false, prs: {}, moved: [], checks: [], stale: [], problem: '' }
+	const result: Published = { pushed: true, prs: {}, moved: [], checks: [], stale: [], problem: '' }
 	for (const layer of input.layers) {
 		if (layer.pr) {
 			result.prs[layer.branch] = layer.pr
@@ -494,14 +534,12 @@ const publish = (input: PublishInput): Published => {
 	}
 	git('fetch', '--quiet', 'origin')
 	const bottom = branches[0]
+	const problems: string[] = []
 	if (bottom && !isAncestor('origin/main', runBranch(prefix, bottom))) {
 		const previous = Object.fromEntries(branches.map((branch) => [branch, sha(runBranch(prefix, branch)) ?? '']))
 		const conflict = rebaseStack(prefix, branches, previous)
 		if (conflict) {
-			return {
-				...result,
-				problem: `main moved and \`${conflict}\` conflicts with it: the branches of the run are kept under ${prefix}/`
-			}
+			problems.push(`main moved and \`${conflict}\` conflicts with it: the rounds are published on the old base`)
 		}
 	}
 	const commits = listCommits(prefix, branches)
@@ -511,7 +549,7 @@ const publish = (input: PublishInput): Published => {
 		branches.map((branch) => [branch, input.remote[branch] ?? ''])
 	)
 	const comments = new Map<string, { pr: number; id: number }>()
-	const problems: string[] = []
+	let isLinked = !input.isNew
 
 	const push = (heads: Record<string, string>): boolean => {
 		const changed = branches.filter((branch) => heads[branch] && heads[branch] !== onOrigin[branch])
@@ -527,12 +565,12 @@ const publish = (input: PublishInput): Published => {
 		)
 		if (!pushed.ok) {
 			problems.push(`push failed: ${pushed.err}`)
+			result.pushed = false
 			return false
 		}
 		for (const branch of changed) {
 			onOrigin[branch] = heads[branch] ?? ''
 		}
-		result.pushed = true
 		// The pull requests of a new stack open on the first push
 		for (const [index, layer] of input.layers.entries()) {
 			if (!result.prs[layer.branch]) {
@@ -544,13 +582,13 @@ const publish = (input: PublishInput): Published => {
 				}
 			}
 		}
-		if (input.isNew && branches.length > 1 && input.layers.every((layer) => result.prs[layer.branch])) {
+		if (!isLinked && branches.length > 1 && input.layers.every((layer) => result.prs[layer.branch])) {
 			gh('stack', 'link', ...branches)
-			input.isNew = false
+			isLinked = true
 		}
 		for (const branch of changed) {
 			const pr = result.prs[branch]
-			if (pr && !waitForHead(repository, pr, heads[branch] ?? '')) {
+			if (pr && !waitForHead(repository, pr, heads[branch] ?? '', deadline)) {
 				problems.push(`#${pr} did not show ${heads[branch]} as its head`)
 			}
 		}
@@ -618,10 +656,13 @@ const publish = (input: PublishInput): Published => {
 		)
 		if (posted) {
 			const created =
-				ghJson<{ id: number; path: string; body: string }[]>([
+				// 30 comments a page by default: read every page
+				ghJson<{ id: number; path: string; body: string }[][]>([
 					'api',
-					`repos/${repository}/pulls/${pr}/reviews/${posted.id}/comments`
-				]) ?? []
+					'--paginate',
+					'--slurp',
+					`repos/${repository}/pulls/${pr}/reviews/${posted.id}/comments?per_page=100`
+				])?.flat() ?? []
 			for (const comment of placed) {
 				const match = created.find((c) => c.path === comment.path && c.body === comment.body)
 				if (match) {
@@ -698,12 +739,12 @@ const publish = (input: PublishInput): Published => {
 		}
 	}
 
+	// A failed push leaves fix commits that only the branches of the run hold: keep them
 	if (result.pushed) {
 		for (const branch of branches) {
 			const pr = result.prs[branch]
 			if (pr) {
-				const checks = run(['gh', 'pr', 'checks', String(pr), '--watch', '--interval', '10'], { timeout: 300_000 })
-				result.checks.push({ pr, green: checks.ok })
+				result.checks.push({ pr, state: waitForChecks(pr, deadline) })
 			}
 		}
 		result.stale = updateLocalBranches(input, onOrigin)

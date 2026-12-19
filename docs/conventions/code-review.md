@@ -135,7 +135,9 @@ only, run in `scripts/review-stack.ts`, which a small agent starts:
   GitHub sees the commits arrive between the reviews, so it marks a comment outdated when a later
   commit changes its line. The pull requests that do not exist yet open on the first push. The
   commits of a layer keep their order through a rebase, so the commit a round read is found again
-  by its index. Last, the script waits for the checks of each pull request.
+  by its index. When `main` moved and a layer conflicts with it, the rounds are published on the
+  old base. Last, the script waits for the checks of each pull request, within the time the agent
+  gives it, and reports a check still running as pending.
 
 A reviewer that does not return runs once more. No workflow merges. The `deliver` workflow
 (`.claude/workflows/deliver.js`) starts from the need: it creates the issues, implements them on
