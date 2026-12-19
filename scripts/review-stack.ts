@@ -472,8 +472,9 @@ type Published = {
 const FOOTER = '🤖 Generated with [Claude Code](https://claude.com/claude-code)'
 
 /**
- * The time publish may take, waits included, for every stack of the output file together: the agent
- * that runs the script stops it after 600 s, and the output must come before.
+ * The time the waits of publish may take, for every stack of the output file together: the agent that
+ * runs the script stops it after 600 s, and the output must come before. Every stack is published
+ * before the waits on the checks, so that these waits do not use up the time of the next stack.
  */
 const PUBLISH_BUDGET_IN_MILLISECONDS = 540_000
 
@@ -547,18 +548,26 @@ const waitForChecks = (pr: number, deadline: number): ChecksState => {
 	return state
 }
 
-/** Waits until GitHub shows `head` as the head of the pull request: a review on a commit it does not know yet fails. */
+/**
+ * Waits until GitHub shows `head` as the head of the pull request: a review on a commit it does not know
+ * yet fails. It reads the head at least once, even after `deadline`.
+ */
 const waitForHead = (repository: string, pr: number, head: string, deadline: number): boolean => {
-	for (let attempt = 0; attempt < 30 && Date.now() < deadline; attempt++) {
+	for (let attempt = 1; ; attempt++) {
 		if (gh('api', `repos/${repository}/pulls/${pr}`, '-q', '.head.sha').out === head) {
 			return true
 		}
+		if (attempt >= 30 || Date.now() >= deadline) {
+			return false
+		}
 		Bun.sleepSync(2000)
 	}
-	return false
 }
 
-/** Publishes one stack. `deadline` is shared by every stack of the run: the waits of one shorten those of the next. */
+/**
+ * Publishes one stack, without waiting for its checks: `waitForStackChecks` does once every stack is
+ * published. `deadline` is shared by every stack of the run: the waits of one shorten those of the next.
+ */
 const publish = (input: PublishInput, deadline: number): Published => {
 	const { prefix } = input
 	const branches = input.layers.map((layer) => layer.branch)
@@ -779,12 +788,6 @@ const publish = (input: PublishInput, deadline: number): Published => {
 
 	// A failed push leaves fix commits that only the branches of the run hold: keep them
 	if (result.isPushed) {
-		for (const branch of branches) {
-			const pr = result.prs[branch]
-			if (pr) {
-				result.checks.push({ pr, state: waitForChecks(pr, deadline) })
-			}
-		}
 		result.stale = updateLocalBranches(input, onOrigin)
 		for (const branch of branches) {
 			git('branch', '-D', runBranch(prefix, branch))
@@ -792,6 +795,19 @@ const publish = (input: PublishInput, deadline: number): Published => {
 	}
 	result.problem = problems.join('; ')
 	return result
+}
+
+/** Waits for the checks of each pull request of a published stack, until `deadline`. */
+const waitForStackChecks = (input: PublishInput, result: Published, deadline: number): void => {
+	if (!result.isPushed) {
+		return
+	}
+	for (const { branch } of input.layers) {
+		const pr = result.prs[branch]
+		if (pr) {
+			result.checks.push({ pr, state: waitForChecks(pr, deadline) })
+		}
+	}
 }
 
 /**
@@ -859,6 +875,12 @@ if (import.meta.main) {
 		}
 		const deadline = Date.now() + PUBLISH_BUDGET_IN_MILLISECONDS
 		const results = inputs.map((input) => publish(input, deadline))
+		inputs.forEach((input, index) => {
+			const result = results[index]
+			if (result) {
+				waitForStackChecks(input, result, deadline)
+			}
+		})
 		console.log(JSON.stringify(results.length === 1 ? results[0] : results))
 		process.exit(results.every((result) => result.isPushed && !result.problem) ? 0 : 1)
 	}
