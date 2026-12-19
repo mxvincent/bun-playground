@@ -1,0 +1,28 @@
+---
+name: worktree
+description: Create, set up, list or remove a git worktree of this repository in one command, with the local configs (.env, config.json, settings.local.json) and the dependencies installed. Use before starting work on a new branch, when a worktree lacks node_modules or .env, or when a branch is merged and its worktree can go.
+argument-hint: "add <branch> [base] | setup [path] | remove <branch|path> [--force] | list"
+allowed-tools: Bash(.claude/skills/worktree/worktree.sh:*)
+---
+
+# Worktree
+
+Run `"$CLAUDE_PROJECT_DIR/.claude/skills/worktree/worktree.sh" $ARGUMENTS` in one Bash call, with
+no other step before it. Report the result in one line. If it created a worktree, run the next
+commands of the task from the `ready` path (`cd <path> && …`).
+
+## Commands
+
+Run `.claude/skills/worktree/worktree.sh <command>` from the main checkout or from any worktree.
+
+| Command | Effect |
+| --- | --- |
+| `add <branch> [base]` | Creates `.claude/worktrees/<branch>`. Checks out the local branch, or tracks `origin/<branch>`, or creates the branch from `base` (default `origin/main`). Then runs `setup`. |
+| `setup [path]` | Copies the local configs of the main checkout and runs `bun install --frozen-lockfile`. Use it on a worktree made by `git worktree add` (for example by a workflow). |
+| `remove <branch\|path> [--force]` | Removes the worktree. Refuses when it has changes, unless `--force`. Deletes the local branch when it is merged, or when its pull request is merged (squash merge). |
+| `list` | Lists the worktrees. |
+
+The local configs are the git-ignored `.env`, `*.env`, `config.json`, `config.*.json` and
+`.claude/settings.local.json` of the main checkout, except `*.example.*`, `node_modules/` and
+`tmp/`. They are copied, not linked: a worktree can change its own `.env` without changing the
+others.
