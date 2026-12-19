@@ -657,12 +657,17 @@ docs/conventions/commits-and-branches.md#commits-on-a-branch requires before a p
 then the type-check and the tests of the workspaces it touches. When you cannot resolve it, set problem and push nothing.
 2. Push every layer in one atomic push, so that GitHub gets all the layers or none: \`git push --atomic \
 ${branches.map((b) => `--force-with-lease=${b}:${remote.get(b) || ''}`).join(' ')} origin ${branches.map((b) => `${run(b)}:${b}`).join(' ')}\`.
-3. Point each local branch at what was pushed, when it is still where the run took it (${branches
-	.map((b) => `\`${b}\` at ${local.get(b) ? `\`${local.get(b)}\`` : 'none'}`)
-	.join(', ')}): \`git branch -f <branch> ${run('<branch>')}\`, or, when a worktree has it checked out (\`git worktree list\`), \
+3. Point each local branch at what was pushed, only when every commit of it is in the run: ${
+	isNew
+		? 'the run started from the local branch, so it must still be at its SHA of the start'
+		: 'the run started from `origin/<branch>`, so the local branch must still be at its SHA of the start, and that SHA must be an \
+ancestor of the `origin/<branch>` of the start (`git merge-base --is-ancestor <local SHA> <origin SHA>`)'
+} (${branches
+	.map((b) => `\`${b}\` at ${local.get(b) ? `\`${local.get(b)}\`` : 'none'}${isNew ? '' : `, origin at ${remote.get(b) ? `\`${remote.get(b)}\`` : 'none'}`}`)
+	.join('; ')}): \`git branch -f <branch> ${run('<branch>')}\`, or, when a worktree has it checked out (\`git worktree list\`), \
 \`git -C <that worktree> reset --hard ${run('<branch>')}\` when \`git -C <that worktree> status --porcelain\` is empty. List in stale \
-every local branch you leave behind (it moved since, or its worktree has changes), with the reason; it is not a problem. A branch \
-that does not exist stays so.
+every local branch you leave behind (it moved since, it has commits the run does not hold, or its worktree has changes), with the \
+reason; it is not a problem. A branch that does not exist stays so.
 ${
 	isNew
 		? `4. Open the pull requests, \
@@ -727,7 +732,7 @@ for (const { round } of rounds) {
 				path: t.file,
 				line: t.line,
 				readAt: t.sha,
-				body: t.target === t.layer ? t.body : `${t.body}\n\nThe fix belongs to #${prOf(t.target)}.`,
+				body: t.target === t.layer ? t.body : `${t.body}\n\nThe fix belongs to ${prOf(t.target) ? `#${prOf(t.target)}` : `\`${t.target}\``}.`,
 			})),
 		})
 	}
@@ -742,7 +747,10 @@ for (const { round } of rounds) {
 
 const orphans = steps.filter((s) => !s.pr)
 if (orphans.length) handBack.push(`Publish: ${orphans.length} steps not replayed, their layer has no pull request: ${JSON.stringify(orphans)}`)
-const replayed = await agent(
+// No layer has a pull request: nothing to replay and no checks to wait for, the orphans above go back to the author
+let replayed = { checks: [] }
+if (branches.some(prOf))
+	replayed = await agent(
 	`Replay a local review run on GitHub: run these steps in order, one at a time.\n
 - A step with review posts one review on the pull request: \`gh api repos/{owner}/{repo}/pulls/<pr>/reviews\` with \`commit_id\` \
 set to its commit, \`event: COMMENT\` (GitHub does not let the author request changes on their own pull request), its body, and one \
