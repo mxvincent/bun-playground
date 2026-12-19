@@ -749,9 +749,9 @@ const orphans = steps.filter((s) => !s.pr)
 if (orphans.length) handBack.push(`Publish: ${orphans.length} steps not replayed, their layer has no pull request: ${JSON.stringify(orphans)}`)
 // No layer has a pull request: nothing to replay and no checks to wait for, the orphans above go back to the author
 let replayed = { checks: [] }
-if (branches.some(prOf))
+if (branches.some(prOf)) {
 	replayed = await agent(
-	`Replay a local review run on GitHub: run these steps in order, one at a time.\n
+		`Replay a local review run on GitHub: run these steps in order, one at a time.\n
 - A step with review posts one review on the pull request: \`gh api repos/{owner}/{repo}/pulls/<pr>/reviews\` with \`commit_id\` \
 set to its commit, \`event: COMMENT\` (GitHub does not let the author request changes on their own pull request), its body, and one \
 inline comment per entry of comments (\`path\`, \`line\`, \`side: RIGHT\`, the body as given). Each comment was written at the line \
@@ -764,16 +764,17 @@ its commit, post it on the head of the pull request, at the line of the same cod
 Run \`git fetch origin\` first. Do not change any branch. When every step is posted, wait for the checks of each pull request \
 (\`gh pr checks <pr> --watch\`) and report them. Set problem when a step fails.\n
 Pull requests: ${branches
-		.filter(prOf)
-		.map((b) => `\`${b}\` #${prOf(b)}`)
-		.join(', ')}.\n
+			.filter(prOf)
+			.map((b) => `\`${b}\` #${prOf(b)}`)
+			.join(', ')}.\n
 Steps: ${JSON.stringify(
-		steps.filter((s) => s.pr),
-		null,
-		2,
-	)}`,
-	{ phase: 'Publish', label: 'publish:replay', schema: REPLAYED, model: 'sonnet' },
-)
+			steps.filter((s) => s.pr),
+			null,
+			2,
+		)}`,
+		{ phase: 'Publish', label: 'publish:replay', schema: REPLAYED, model: 'sonnet' },
+	)
+}
 if (!replayed || replayed.problem) handBack.push(`Publish: ${replayed?.problem || 'the replay agent did not return'}`)
 for (const c of replayed?.checks || []) if (!c.green) handBack.push(`#${c.pr}: a check is red`)
 
