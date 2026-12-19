@@ -16,8 +16,18 @@ root="$main/.claude/worktrees"
 
 die() { echo "worktree: $*" >&2; exit 1; }
 
-path_of() { # <branch|path> → worktree path
-	if [[ -d "$1" ]]; then (cd "$1" && pwd); else echo "$root/${1//\//-}"; fi
+slug_path() { # <branch> → path of its worktree
+	echo "$root/${1//\//-}"
+}
+
+path_of() { # <branch|path> → worktree path; a path is read only when it names a registered worktree
+	local dir
+	if [[ $1 == */* || $1 == . || $1 == .. ]] && dir=$(cd "$1" 2>/dev/null && pwd -P) &&
+		git -C "$main" worktree list --porcelain | grep -qxF "worktree $dir"; then
+		echo "$dir"
+	else
+		slug_path "$1"
+	fi
 }
 
 configs() { # git-ignored local configs of the main checkout, one path per line
@@ -28,17 +38,20 @@ configs() { # git-ignored local configs of the main checkout, one path per line
 
 setup() { # <path>
 	local wt=$1 file
-	for file in $(configs); do
-		mkdir -p "$wt/$(dirname "$file")"
-		cp -c "$main/$file" "$wt/$file" 2>/dev/null || cp "$main/$file" "$wt/$file"
-		echo "config  $file"
-	done
+	if [[ $(cd "$wt" && pwd -P) != $(cd "$main" && pwd -P) ]]; then
+		for file in $(configs); do
+			if [[ -e "$wt/$file" ]]; then echo "kept    $file"; continue; fi
+			mkdir -p "$wt/$(dirname "$file")"
+			cp -c "$main/$file" "$wt/$file" 2>/dev/null || cp "$main/$file" "$wt/$file"
+			echo "config  $file"
+		done
+	fi
 	(cd "$wt" && bun install --frozen-lockfile 2>&1 | tail -1 | sed 's/^/deps    /')
 }
 
 add() { # <branch> [base]
 	local branch=${1:?branch required} base=${2:-origin/main} wt
-	wt=$(path_of "$branch")
+	wt=$(slug_path "$branch")
 	if [[ -d "$wt" ]]; then echo "exists  $wt"; return; fi
 	git -C "$main" fetch --quiet origin
 	if git -C "$main" show-ref --quiet "refs/heads/$branch"; then
@@ -54,18 +67,30 @@ add() { # <branch> [base]
 }
 
 remove() { # <branch|path> [--force]
-	local wt branch
+	local wt branch tip pr
 	wt=$(path_of "${1:?branch or path required}")
 	[[ -d "$wt" ]] || die "no worktree at $wt"
 	branch=$(git -C "$wt" branch --show-current)
 	local force=(); [[ ${2:-} == --force ]] && force=(--force)
-	git -C "$main" worktree remove ${force[@]+"${force[@]}"} "$wt" || die "$wt has changes: commit them, or pass --force"
+	# The worktree may be the current directory: run the rest from the main checkout.
+	cd "$main"
+	if ! git worktree remove ${force[@]+"${force[@]}"} "$wt"; then
+		[[ -z $(git -C "$wt" status --porcelain 2>/dev/null) ]] || echo "worktree: commit the changes of $wt, or pass --force" >&2
+		exit 1
+	fi
 	echo "removed $wt"
 	[[ -n "$branch" ]] || return 0
-	if git -C "$main" branch --quiet -d "$branch" 2>/dev/null; then
-		echo "deleted branch $branch"
-	elif [[ $(gh pr view "$branch" --json state -q .state 2>/dev/null) == MERGED ]]; then
-		git -C "$main" branch --quiet -D "$branch" && echo "deleted branch $branch (pull request merged)"
+	git fetch --quiet origin || true
+	tip=$(git rev-parse "refs/heads/$branch")
+	if git merge-base --is-ancestor "$tip" origin/main 2>/dev/null; then
+		git branch --quiet -D "$branch" && echo "deleted branch $branch (merged in origin/main)"
+		return
+	fi
+	pr=$(gh pr view "$branch" --json state,headRefOid -q '.state + " " + .headRefOid' 2>/dev/null || true)
+	if [[ $pr == "MERGED $tip" ]]; then
+		git branch --quiet -D "$branch" && echo "deleted branch $branch (pull request merged)"
+	elif [[ $pr == MERGED* ]]; then
+		echo "kept    branch $branch (commits not in its merged pull request)"
 	else
 		echo "kept    branch $branch (not merged)"
 	fi
