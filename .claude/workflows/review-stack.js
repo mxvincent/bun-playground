@@ -142,7 +142,7 @@ const VERIFIED = {
 				properties: {
 					id: { type: 'string' },
 					resolve: { type: 'boolean', description: 'The fix resolves the finding, or the reason to decline holds' },
-					reply: { type: ['string', 'null'], description: 'When not resolved: what is still wrong, in English' },
+					reply: { type: ['string', 'null'], description: 'When not resolved: what is still wrong and why, in English, in plain words (see the "Comments" section)' },
 				},
 				required: ['id', 'resolve', 'reply'],
 			},
@@ -180,7 +180,7 @@ const FIXED = {
 				type: 'object',
 				properties: {
 					thread: { type: 'string' },
-					reply: { type: 'string', description: 'The reply, in English, without the SHA of the fix commit' },
+					reply: { type: 'string', description: 'The reply, in English, without the SHA of the fix commit: what changed, and why when it differs from the request (see the "Comments" section)' },
 					fixed: { type: 'boolean', description: 'The fix commit of its layer answers it' },
 				},
 				required: ['thread', 'reply', 'fixed'],
@@ -336,7 +336,7 @@ async function review(index, changes, round) {
 			`You are reviewer ${i + 1} of ${REVIEWERS.length} of the layer ${describe(layer)}, at commit \`${head}\`. ${scope} Go through \
 every pass of the "Passes" section of docs/conventions/code-review.md, in this order: ${reviewer.passes.join(', ')}. Give the last \
 pass the same attention as the first. Read the surrounding code where you need it. Report only findings that follow the \
-"Comments" section: a line of \`${head}\` inside a hunk of the diff of the layer, a concrete case, a severity. Do not raise what \
+"Comments" section: a severity, then the intent of the change in plain words, a line of \`${head}\` inside a hunk of the diff of the layer, a concrete case. Do not raise what \
 CI checks, nor a problem that already has one of these threads: ${JSON.stringify(known)}. ${READ_ONLY}`,
 			{
 				phase: `Round ${round}`,

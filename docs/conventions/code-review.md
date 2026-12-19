@@ -163,10 +163,22 @@ gives both paths.
 - Comments MUST be in English (see [commits-and-branches.md](./commits-and-branches.md#language)).
 - Each comment MUST sit on the line it is about and state the problem with a concrete case: the
   input or state, and the wrong result. "This could break" is not a finding.
+- Each comment MUST open with the intent behind the change it asks for: what the code should do,
+  and why, in one or two plain sentences. A reader of that opening alone knows what to change and
+  why. The case and the proposed fix follow.
+- A comment SHOULD stay short: the severity, the intent, the case, a fix when one is clear. It
+  leaves out what the diff already shows.
+
+  ```text
+  suggestion: removing a worktree must not delete the default branch, which the other worktrees
+  follow. Case: the main checkout is on `work`; `worktree.sh add main`, then `worktree.sh remove main`
+  deletes the local `main`. Skip the deletion when the branch is the default branch.
+  ```
 - Each comment MUST start with its severity:
   - `blocker:` a bug, or a violation of a MUST rule. The pull request does not merge until it is
     fixed.
   - `suggestion:` an improvement or a SHOULD rule. The author decides.
   - `question:` the reviewer needs an answer before judging.
-- The author answers every comment, with a fix or a reason. In the next round, the verifier resolves
+- The author answers every comment, with a fix or a reason, in the same way: what changed, and why
+  when it differs from the request. In the next round, the verifier resolves
   the thread once it is settled; when no round follows, the author resolves it (see [Rounds](#rounds)).
