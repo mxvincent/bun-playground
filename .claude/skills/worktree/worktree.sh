@@ -22,8 +22,9 @@ slug_path() { # <branch> → path of its worktree
 
 path_of() { # <branch|path> → worktree path; a path is read only when it names a registered worktree
 	local dir
+	# grep reads the whole list (no -q): exiting early would kill git with SIGPIPE on a long list.
 	if [[ $1 == */* || $1 == . || $1 == .. ]] && dir=$(cd "$1" 2>/dev/null && pwd -P) &&
-		git -C "$main" worktree list --porcelain | grep -qxF "worktree $dir"; then
+		git -C "$main" worktree list --porcelain | grep -xF "worktree $dir" >/dev/null; then
 		echo "$dir"
 	else
 		slug_path "$1"
@@ -31,11 +32,12 @@ path_of() { # <branch|path> → worktree path; a path is read only when it names
 }
 
 registered() { # <path> → branch of the worktree registered at this path (empty when detached); fails when none is
+	# awk reads the whole list: exiting early would kill git with SIGPIPE on a long list.
 	git -C "$main" worktree list --porcelain | awk -v wt="worktree $1" '
-		$0 == wt { found = 1; next }
-		found && /^branch / { sub(/^branch refs\/heads\//, ""); print; exit }
-		found && /^$/ { exit }
-		END { exit !found }'
+		$0 == wt { found = 1; open = 1; next }
+		open && /^branch / { branch = substr($0, length("branch refs/heads/") + 1) }
+		open && /^$/ { open = 0 }
+		END { if (found) print branch; exit !found }'
 }
 
 configs() { # git-ignored local configs of the main checkout, one path per line
@@ -97,7 +99,8 @@ remove() { # <branch|path> [--force]
 		die "no worktree at $wt"
 	fi
 	# Two branches can share a path (`feat/login` and `feat-login`): remove it only for its branch.
-	if [[ $wt == "$(slug_path "$1")" && $branch != "$1" ]]; then
+	# A detached worktree holds no branch, so no other branch either.
+	if [[ $wt == "$(slug_path "$1")" && -n $branch && $branch != "$1" ]]; then
 		die "$wt holds another branch than $1"
 	fi
 	local force=(); [[ ${2:-} == --force ]] && force=(--force)
