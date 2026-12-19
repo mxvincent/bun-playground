@@ -7,8 +7,8 @@ allowed-tools: Bash(.claude/skills/worktree/worktree.sh:*)
 
 # Worktree
 
-Run `"$CLAUDE_PROJECT_DIR/.claude/skills/worktree/worktree.sh" $ARGUMENTS` in one Bash call, with
-no other step before it. Report the result in one line. If it created a worktree, run the next
+Run `.claude/skills/worktree/worktree.sh $ARGUMENTS` in one Bash call, with no other step before
+it, in this form: `allowed-tools` pre-approves only this prefix. Report the result in one line. If it created a worktree, run the next
 commands of the task from the `ready` path (`cd <path> && …`).
 
 ## Commands

@@ -52,8 +52,15 @@ setup() { # <path>
 add() { # <branch> [base]
 	local branch=${1:?branch required} base=${2:-origin/main} wt
 	wt=$(slug_path "$branch")
-	if [[ -d "$wt" ]]; then echo "exists  $wt"; return; fi
-	git -C "$main" fetch --quiet origin
+	if [[ -d "$wt" ]]; then
+		# Two branches can share a path (`feat/login` and `feat-login`): reuse it only for this branch.
+		[[ $(git -C "$wt" branch --show-current) == "$branch" ]] ||
+			die "$wt holds another branch than $branch"
+		echo "exists  $wt"
+		return
+	fi
+	# A branch already present locally needs nothing from the remote: work offline too.
+	git -C "$main" fetch --quiet origin || echo "worktree: fetch from origin failed, using the local refs" >&2
 	if git -C "$main" show-ref --quiet "refs/heads/$branch"; then
 		git -C "$main" worktree add --quiet "$wt" "$branch"
 	elif git -C "$main" show-ref --quiet "refs/remotes/origin/$branch"; then
@@ -96,7 +103,10 @@ remove() { # <branch|path> [--force]
 
 case ${1:-list} in
 	add) shift; add "$@" ;;
-	setup) setup "$(git -C "${2:-.}" rev-parse --show-toplevel)" ;;
+	setup)
+		wt=$(git -C "${2:-.}" rev-parse --show-toplevel 2>/dev/null) || die "not a worktree: ${2:-.}"
+		setup "$wt"
+		;;
 	remove) shift; remove "$@" ;;
 	list) git -C "$main" worktree list ;;
 	*) die "usage: worktree.sh add <branch> [base] | setup [path] | remove <branch|path> [--force] | list" ;;
