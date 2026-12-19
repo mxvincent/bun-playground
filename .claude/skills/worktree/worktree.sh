@@ -53,6 +53,9 @@ add() { # <branch> [base]
 	local branch=${1:?branch required} base=${2:-origin/main} wt
 	wt=$(slug_path "$branch")
 	if [[ -d "$wt" ]]; then
+		# A leftover directory is not a worktree: git would answer for the main checkout around it.
+		[[ $(git -C "$wt" rev-parse --show-toplevel 2>/dev/null) == $(cd "$wt" && pwd -P) ]] ||
+			die "not a worktree: $wt (delete the leftover directory, then run add again)"
 		# Two branches can share a path (`feat/login` and `feat-login`): reuse it only for this branch.
 		[[ $(git -C "$wt" branch --show-current) == "$branch" ]] ||
 			die "$wt holds another branch than $branch"

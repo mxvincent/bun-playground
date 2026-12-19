@@ -8,12 +8,16 @@ allowed-tools: Bash(.claude/skills/worktree/worktree.sh:*)
 # Worktree
 
 Run `.claude/skills/worktree/worktree.sh $ARGUMENTS` in one Bash call, with no other step before
-it, in this form: `allowed-tools` pre-approves only this prefix. Report the result in one line. If it created a worktree, run the next
+it, in this form: `allowed-tools` pre-approves only this prefix. The path is relative: the command
+runs from the root of the main checkout, or of a worktree whose branch holds this skill. From any
+other directory (`applications/account`, a worktree cut before this skill), `cd` to the root of the
+main checkout first. Report the result in one line. If it created a worktree, run the next
 commands of the task from the `ready` path (`cd <path> && …`).
 
 ## Commands
 
-Run `.claude/skills/worktree/worktree.sh <command>` from the main checkout or from any worktree.
+Run `.claude/skills/worktree/worktree.sh <command>` from the root of the main checkout or of a
+worktree that holds this skill. The script acts on the worktrees of the main checkout in both cases.
 
 | Command | Effect |
 | --- | --- |
