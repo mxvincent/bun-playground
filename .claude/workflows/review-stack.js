@@ -311,7 +311,8 @@ Do not change the working tree and do not check out a branch: read files with \`
 // The worktree and the branches are named after the run, so that runs on other stacks in parallel (deliver) keep theirs.
 // `setup` copies the git-ignored local configs of the main checkout and installs the dependencies, with the script of an up-to-date
 // origin/main: a branch under review may not hold it yet.
-const setup = 'bash <(git show origin/main:.claude/skills/worktree/worktree.sh) setup'
+// A missing script fails the chain, where `bash <(git show …)` would run an empty script and return 0.
+const setup = 'script=$(git show origin/main:.claude/skills/worktree/worktree.sh) && bash -c "$script" worktree.sh setup'
 
 function fix(round, touched, resolve) {
 	const wt = `.claude/worktrees/fix-${prs[0].number}-r${round}`

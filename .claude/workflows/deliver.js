@@ -103,7 +103,8 @@ log(`Delivering ${stacks.map((s) => s.map((n) => `#${n}`).join(' <- ')).join(', 
 const cleanUp = (wt) => `cd - >/dev/null && git worktree remove --force ${wt}`
 // Copies the git-ignored local configs of the main checkout and installs the dependencies, with the script of an up-to-date
 // origin/main: the base branch may not hold it yet.
-const setup = 'bash <(git show origin/main:.claude/skills/worktree/worktree.sh) setup'
+// A missing script fails the chain, where `bash <(git show …)` would run an empty script and return 0.
+const setup = 'script=$(git show origin/main:.claude/skills/worktree/worktree.sh) && bash -c "$script" worktree.sh setup'
 
 async function implementStack(issues, index) {
 	const layers = []
