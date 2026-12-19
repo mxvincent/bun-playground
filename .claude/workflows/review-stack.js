@@ -7,9 +7,9 @@ export const meta = {
 	phases: [
 		{ title: 'Discover', detail: 'scripts/review-stack.ts: pull requests or local branches, bases, bottom to top' },
 		{ title: 'Prepare', detail: 'scripts/review-stack.ts: branches of the run, rebased on an up-to-date main; an agent on a conflict' },
-		{ title: 'Review', detail: 'one Fable reviewer per layer; from the second round, on what the previous round changed only' },
-		{ title: 'Verify', detail: 'one agent per stack: duplicates, verification, layer of each fix, open threads; nothing posted' },
-		{ title: 'Fix', detail: 'one agent per stack, in one worktree: layers bottom to top, committed locally' },
+		{ title: 'Round 1', detail: 'review: one Fable reviewer per layer; verify: one agent per stack, nothing posted; fix: one agent per stack, in one worktree, committed locally' },
+		{ title: 'Round 2', detail: 'the same, reviewing only what round 1 changed' },
+		{ title: 'Round 3', detail: 'the same, reviewing only what round 2 changed' },
 	],
 }
 
@@ -339,7 +339,7 @@ pass the same attention as the first. Read the surrounding code where you need i
 "Comments" section: a line of \`${head}\` inside a hunk of the diff of the layer, a concrete case, a severity. Do not raise what \
 CI checks, nor a problem that already has one of these threads: ${JSON.stringify(known)}. ${READ_ONLY}`,
 			{
-				phase: 'Review',
+				phase: `Round ${round}`,
 				label: `review:r${round}:${layer.branch}:${i + 1}:${reviewer.model}${retry ? ':retry' : ''}`,
 				schema: FINDINGS,
 				model: reviewer.model,
@@ -380,7 +380,7 @@ raised it:\n${JSON.stringify(
 			null,
 			2,
 		)}`,
-		{ phase: 'Verify', label: `verify:r${round}`, schema: VERIFIED },
+		{ phase: `Round ${round}`, label: `verify:r${round}`, schema: VERIFIED },
 	)
 	if (!result) return null
 	const verdicts = new Map(result.verdicts.map((v) => [v.index, v]))
@@ -498,7 +498,7 @@ In every case, end with \`cd - && git worktree remove --force ${wt}\`. Push noth
 answers, in English, without the SHA of the fix commit, which the workflow adds.\n
 Return, for each layer, its fix commit of this round, its head and its number of commits (${runBases}).\n
 Open threads: ${JSON.stringify(conversation(open()), null, 2)}`,
-		{ phase: 'Fix', label: `fix:r${round}`, schema: FIXED, model: AUTHOR_MODEL },
+		{ phase: `Round ${round}`, label: `fix:r${round}`, schema: FIXED, model: AUTHOR_MODEL },
 	)
 }
 
@@ -530,7 +530,7 @@ const rounds = [] // what each round found and did: the findings of the summary
 let changed = new Map() // what the previous round changed in each layer: its fix commit, its conflict resolution
 
 for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
-	phase('Review')
+	phase(`Round ${round}`)
 	log(`Round ${round}`)
 	// The commits each layer has when the round reads it: Publish pushes them before the review of the round
 	readAt.push({ round, heads: Object.fromEntries(branches.map((b) => [b, heads.get(b).commits])) })
