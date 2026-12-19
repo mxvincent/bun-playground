@@ -8,10 +8,14 @@
  *   the commits arrive between the reviews, as during a review on GitHub, and marks a comment
  *   outdated when a later commit changes its line.
  *
- * A workflow script cannot run a command, so an agent runs this one and returns its output. The
- * input comes on stdin, with its hash: an input copied wrong by the agent is refused.
+ * A workflow script cannot run a command, so a small agent runs `discover` and `prepare` and returns
+ * their output. Their input comes on stdin, with its hash: an input copied wrong by the agent is
+ * refused. The input of `publish`, the ledger of the run, is too long for a model to copy without
+ * error: the workflow returns it, and the agent that ran the workflow passes the output file of the
+ * run, which the Workflow tool writes.
  *
- * Usage: `bun scripts/review-stack.ts <discover|prepare|publish> --hash <hash> < input.json`
+ * Usage: `bun scripts/review-stack.ts <discover|prepare> --hash <hash> < input.json`
+ *        `bun scripts/review-stack.ts publish <output file of the run>`
  * See docs/conventions/code-review.md#run-by-the-local-agent and docs/adr/0001-review-rounds-run-locally.md.
  */
 import { dirname, join } from 'node:path'
@@ -811,17 +815,44 @@ const updateLocalBranches = (input: PublishInput, onOrigin: Record<string, strin
 	return stale
 }
 
-const COMMANDS: Record<string, (input: never) => unknown> = { discover, prepare, publish }
+/**
+ * The publish inputs of a run, from the output file the Workflow tool writes: `result.publish` for
+ * `review-stack`, one per stack for `deliver`, whose result holds the result of each `review-stack`.
+ */
+export const findPublishInputs = (value: unknown): PublishInput[] => {
+	if (Array.isArray(value)) {
+		return value.flatMap(findPublishInputs)
+	}
+	if (typeof value !== 'object' || value === null) {
+		return []
+	}
+	const record = value as Record<string, unknown>
+	const publish = record.publish as PublishInput | undefined
+	if (publish && typeof publish.prefix === 'string' && Array.isArray(publish.layers)) {
+		return [publish]
+	}
+	return Object.values(record).flatMap(findPublishInputs)
+}
+
+const USAGE =
+	'Usage: bun scripts/review-stack.ts <discover|prepare> --hash <hash> < input.json, or bun scripts/review-stack.ts publish <output file of the run>'
 
 if (import.meta.main) {
 	const [command, flag, hash] = process.argv.slice(2)
-	const handler = command ? COMMANDS[command] : undefined
+	if (command === 'publish' && flag) {
+		// The output file of the run, written by the Workflow tool: no model copies the ledger
+		const inputs = findPublishInputs(JSON.parse(await Bun.file(flag).text()))
+		if (!inputs.length) {
+			console.log(JSON.stringify({ problem: `No publish input in ${flag}` }))
+			process.exit(1)
+		}
+		const results = inputs.map(publish)
+		console.log(JSON.stringify(results.length === 1 ? results[0] : results))
+		process.exit(results.every((result) => result.pushed && !result.problem) ? 0 : 1)
+	}
+	const handler = command === 'discover' ? discover : command === 'prepare' ? prepare : undefined
 	if (!handler || flag !== '--hash' || !hash) {
-		console.log(
-			JSON.stringify({
-				problem: 'Usage: bun scripts/review-stack.ts <discover|prepare|publish> --hash <hash> < input.json'
-			})
-		)
+		console.log(JSON.stringify({ problem: USAGE }))
 		process.exit(1)
 	}
 	const text = (await Bun.stdin.text()).trim()

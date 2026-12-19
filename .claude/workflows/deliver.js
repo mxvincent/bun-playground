@@ -1,12 +1,12 @@
 export const meta = {
 	name: 'deliver',
-	description: 'Take a need from its issues to pull requests ready to merge: plan, then implement locally and run review-stack, which opens the pull requests',
+	description: 'Take a need from its issues to pull requests ready to merge: plan, then implement locally and run review-stack; then run `bun scripts/review-stack.ts publish <output file>`, which opens the pull requests',
 	whenToUse:
 		'Two runs. Plan: { need: string } creates the issues and returns the plan for the author to validate. Deliver: { stacks: number[][] (issue numbers, bottom to top, one array per stack or independent pull request)}',
 	phases: [
 		{ title: 'Plan', detail: 'search the issues, create the issue, or a milestone and its issues, group them into stacks' },
 		{ title: 'Implement', detail: 'one agent per layer, bottom to top; independent stacks in parallel' },
-		{ title: 'Review', detail: 'review-stack on the local branches of each stack: local rounds, then one push and the pull requests' },
+		{ title: 'Review', detail: 'review-stack on the local branches of each stack: local rounds; the publish input of each stack is returned' },
 	],
 }
 
@@ -91,7 +91,8 @@ log(`Delivering ${stacks.map((s) => s.map((n) => `#${n}`).join(' <- ')).join(', 
 
 // Each agent works in a worktree of its own and removes it once it has committed: a worktree of the harness would stay behind
 // with the commit, and would hold the branch that review-stack works on (docs/conventions/code-review.md#run-by-the-local-agent).
-// Nothing is pushed before the review: review-stack pushes the branches and opens the pull requests at the end.
+// Nothing is pushed by the workflow: `bun scripts/review-stack.ts publish <output file of the run>` pushes the branches and opens
+// the pull requests of every stack once the run returns.
 const cleanUp = (wt) => `cd - >/dev/null && git worktree remove --force ${wt}`
 // Copies the git-ignored local configs of the main checkout and installs the dependencies, with the script of an up-to-date
 // origin/main: the base branch may not hold it yet. Until origin/main holds the script, the agent installs the dependencies only.

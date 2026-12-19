@@ -1,7 +1,7 @@
 export const meta = {
 	name: 'review-stack',
 	description:
-		'Run the review rounds of docs/conventions/code-review.md on a pull request or a stack, locally, then publish them; the merge stays manual',
+		'Run the review rounds of docs/conventions/code-review.md on a pull request or a stack, locally; then run `bun scripts/review-stack.ts publish <output file>`',
 	whenToUse:
 		'A pull request, a stack or committed branches are ready for review. Args: { prs?: number[] (bottom to top, defaults to the checked out stack or pull request), layers?: { issue: number, branch: string }[] (local branches without a pull request, bottom to top: the pull requests are opened at the end), script?: string (path of scripts/review-stack.ts) }',
 	phases: [
@@ -10,13 +10,13 @@ export const meta = {
 		{ title: 'Review', detail: 'one Fable reviewer per layer; from the second round, on what the previous round changed only' },
 		{ title: 'Verify', detail: 'one agent per stack: duplicates, verification, layer of each fix, open threads; nothing posted' },
 		{ title: 'Fix', detail: 'one agent per stack, in one worktree: layers bottom to top, committed locally' },
-		{ title: 'Publish', detail: 'scripts/review-stack.ts: one push per round, the pull requests opened, the rounds replayed between the pushes' },
 	],
 }
 
 // The rounds run locally (docs/adr/0001-review-rounds-run-locally.md): the findings, the answers and the resolutions are kept
-// in a ledger, below, and the commits in the branches of the run. GitHub gets everything at the end: one push per round, each
-// followed by the reviews and the replies of the round.
+// in a ledger, below, and the commits in the branches of the run. The workflow returns the ledger as `publish`; the agent that ran
+// it publishes with `bun scripts/review-stack.ts publish <output file of the run>`: one push per round, each followed by the reviews
+// and the replies of the round.
 
 const MAX_ROUNDS = 3
 
@@ -202,30 +202,7 @@ const FIXED = {
 	},
 	required: ['layers', 'answers', 'needsAuthor', 'problem'],
 }
-const PUBLISHED = {
-	type: 'object',
-	properties: {
-		pushed: { type: 'boolean' },
-		prs: { type: 'object', additionalProperties: { type: 'integer' } },
-		moved: {
-			type: 'array',
-			items: { type: 'object', properties: { thread: { type: 'string' }, reason: { type: 'string' } }, required: ['thread', 'reason'] },
-		},
-		checks: {
-			type: 'array',
-			items: {
-				type: 'object',
-				properties: { pr: { type: 'integer' }, state: { type: 'string', enum: ['green', 'red', 'pending', 'none', 'unknown'] } },
-				required: ['pr', 'state'],
-			},
-		},
-		stale: { type: 'array', items: { type: 'string' } },
-		problem: { type: 'string' },
-	},
-	required: ['pushed', 'prs', 'moved', 'checks', 'stale', 'problem'],
-}
-
-// The mechanical steps run in scripts/review-stack.ts, without an agent of their own: a workflow script cannot run a command, so a
+// Discover and Prepare run in scripts/review-stack.ts, without an agent of their own: a workflow script cannot run a command, so a
 // small agent runs it and returns its output. The input goes with its hash, which the script checks, so that a copy error fails.
 const SCRIPT = args?.script || 'scripts/review-stack.ts'
 const hashText = (text) => {
@@ -631,38 +608,20 @@ for (let round = 1; round <= MAX_ROUNDS && !clean; round++) {
 	clean = !verified.blockers && !open().length
 }
 
-// --- Publish: one push per round, the pull requests opened, and the rounds replayed between the pushes
+// --- Publish: the ledger is too long for a model to copy without error, so the workflow returns it. The agent that ran the
+// workflow then runs `bun scripts/review-stack.ts publish <output file of the run>`: one push per round, the pull requests
+// opened, and the rounds replayed between the pushes (docs/conventions/code-review.md#run-by-the-local-agent).
 
-phase('Publish')
-const published = await runScript(
-	'publish',
-	{
-		prefix,
-		isNew,
-		layers: stack.layers.map(({ branch, pr, issue }) => ({ branch, pr, issue })),
-		remote: prepared.remote,
-		local: prepared.local,
-		rounds: readAt.filter((r) => rounds.some((s) => s.round === r.round)),
-		threads,
-	},
-	PUBLISHED,
-	'Publish',
-)
-const pullRequests = new Map(stack.layers.map((l) => [l.branch, l.pr]))
-for (const [branch, pr] of Object.entries(published?.prs || {})) pullRequests.set(layerOf(branch), pr)
-const numbers = (list) => list.map((b) => pullRequests.get(b)).filter(Boolean)
-if (!published) handBack.push('Publish did not return: the branches of the run are kept under ' + prefix + '/')
-else {
-	if (!published.pushed) handBack.push(`Publish: a push failed, the branches of the run are kept under ${prefix}/`)
-	if (published.problem) handBack.push(`Publish: ${published.problem}`)
-	for (const s of published.stale) handBack.push(`Local branch left behind: ${s}`)
-	for (const c of published.checks) {
-		if (c.state === 'red') handBack.push(`#${c.pr}: a check is red`)
-		else if (c.state === 'pending') handBack.push(`#${c.pr}: a check is still pending`)
-		else if (c.state === 'none') handBack.push(`#${c.pr}: no check reported (a conflict with the base stops them)`)
-		else if (c.state === 'unknown') handBack.push(`#${c.pr}: the state of the checks could not be read`)
-	}
+const publish = {
+	prefix,
+	isNew,
+	layers: stack.layers.map(({ branch, pr, issue }) => ({ branch, pr, issue })),
+	remote: prepared.remote,
+	local: prepared.local,
+	rounds: readAt.filter((r) => rounds.some((s) => s.round === r.round)),
+	threads,
 }
+const numbers = (list) => list.map((b) => stack.layers.find((l) => l.branch === b)?.pr).filter(Boolean)
 
 // --- Result: the merge stays manual. The author merges on GitHub, or asks the agent to (docs/conventions/code-review.md#rounds).
 
@@ -674,5 +633,5 @@ return {
 	prs: numbers(branches),
 	rounds: rounds.map((r) => ({ ...r, reviewed: numbers(r.reviewed), fixed: numbers(r.fixed) })),
 	reviewers,
-	moved: published?.moved || [],
+	publish,
 }

@@ -116,9 +116,9 @@ The `review-stack` workflow (`.claude/workflows/review-stack.js`) runs these rou
 request, a stack, or committed branches that have no pull request yet, until it is ready to merge.
 The rounds run locally, and GitHub gets them at the end (see
 [ADR 0001](../adr/0001-review-rounds-run-locally.md)). The mechanical steps, git and GitHub commands
-only, run in `scripts/review-stack.ts`, which a small agent starts:
+only, run in `scripts/review-stack.ts`:
 
-- **Discover.** The script finds the layers, bottom to top, and the open review threads.
+- **Discover.** A small agent starts the script, which finds the layers, bottom to top, and the open review threads.
 - **Prepare.** The run copies each branch to a branch of its own, `review/<bottom branch>/<branch>`,
   and rebases the stack on an up-to-date `origin/main`, once. An agent resolves a rebase conflict.
 - **Rounds.** The reviewers of all layers run in parallel and read the commits of the run. One agent
@@ -128,12 +128,15 @@ only, run in `scripts/review-stack.ts`, which a small agent starts:
   on the one below as it goes, so it sees a conflict when it creates it and tests each layer on its
   real base. It commits on branches of the round and moves the branches of the run in one
   transaction, so that a failed round leaves the run as it was. It pushes nothing.
-- **Publish.** The script rebases the stack again when `main` moved, then replays the rounds in
+- **Publish.** The workflow returns the ledger as `publish`, and the agent that ran it publishes
+  with `bun scripts/review-stack.ts publish <output file of the run>`, the file the Workflow tool
+  writes: the ledger is too long for a model to copy without error. For `deliver`, the same command
+  publishes every stack of its output file. The script rebases the stack again when `main` moved, then replays the rounds in
   their order. For each round, it pushes the commits the round read, in one atomic push, settles the
   open threads, posts the review of each layer on the commit it read (`commit_id`), pushes the fix
   commits, then posts the replies of the author, which name their fix commit, and the resolutions.
-  GitHub sees the commits arrive between the reviews, so it marks a comment outdated when a later
-  commit changes its line. The pull requests that do not exist yet open on the first push. The
+  Each later push changes lines that earlier comments point at, so GitHub marks those comments
+  outdated. The pull requests that do not exist yet open on the first push. The
   commits of a layer keep their order through a rebase, so the commit a round read is found again
   by its index. When `main` moved and a layer conflicts with it, the rounds are published on the
   old base. Last, the script waits for the checks of each pull request, within the time the agent
@@ -142,11 +145,11 @@ only, run in `scripts/review-stack.ts`, which a small agent starts:
 A reviewer that does not return runs once more. No workflow merges. The `deliver` workflow
 (`.claude/workflows/deliver.js`) starts from the need: it creates the issues, implements them on
 local branches and runs `review-stack` on each stack, which opens the pull requests. Its agents also
-work in worktrees of their own, removed once they have committed. The agent hands back to the author
+work in worktrees of their own, removed once they have committed. The workflow hands back to the author
 when a layer misses a review, when a finding needs a product decision, when a conflict or a red check
-resists a fix, or when a third round still raises a blocker. It publishes what the rounds did in
-every case, so that the author finds the open threads on GitHub; when the push fails, it keeps the
-branches of the run and returns the ledger.
+resists a fix, or when a third round still raises a blocker. What the rounds did is published in
+every case, so that the author finds the open threads on GitHub; when a push fails, the script
+keeps the branches of the run.
 
 After a run, before the approval, the agent posts a summary on each pull request of the stack: the
 findings of each round, and the time and the tokens of each step, with the same data as JSON in an

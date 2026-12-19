@@ -3,6 +3,7 @@ import {
 	type Action,
 	type ChecksState,
 	checksState,
+	findPublishInputs,
 	hashText,
 	mapLine,
 	type PublishInput,
@@ -170,5 +171,26 @@ describe('planReplay()', () => {
 	test('falls back on the last commit of a layer when an index is past its commits', () => {
 		const input = { ...INPUT, rounds: [{ round: 1, heads: { a: 5, b: 1 } }], threads: [] }
 		expect(planReplay(input, COMMITS).map(describeAction)).toEqual(['push a2 b1', 'push a2 b2'])
+	})
+})
+
+describe('findPublishInputs()', () => {
+	test('finds the publish input of a review-stack run in its output file', () => {
+		expect(findPublishInputs({ summary: 'review-stack', result: { ready: true, publish: INPUT } })).toEqual([INPUT])
+	})
+
+	test('finds one publish input per stack of a deliver run', () => {
+		const other = { ...INPUT, prefix: 'review/c' }
+		const output = {
+			result: [
+				{ issues: [1, 2], result: { publish: INPUT } },
+				{ issues: [3], result: { publish: other } }
+			]
+		}
+		expect(findPublishInputs(output)).toEqual([INPUT, other])
+	})
+
+	test('finds nothing in the output of a run that stopped before Prepare', () => {
+		expect(findPublishInputs({ result: { ready: false, handBack: ['No pull request found'] } })).toEqual([])
 	})
 })

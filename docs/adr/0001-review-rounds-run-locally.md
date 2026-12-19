@@ -31,15 +31,17 @@ The rounds run locally, and GitHub gets them at the end, replayed round by round
   The reviewers and the verifier read the ledger instead of GitHub.
 - The author agent commits each round without pushing. It moves the branches of the run in one
   `git update-ref` transaction, so that a failed round leaves the run as it was.
-- At the end, `scripts/review-stack.ts` replays the ledger. For each round, it pushes the commits
+- At the end, `scripts/review-stack.ts` replays the ledger. The workflow returns the ledger, and the
+  agent that ran it passes the script the output file the Workflow tool writes (see "Why no model
+  copies the ledger"). For each round, it pushes the commits
   the round read, in one atomic push, posts the verifier's replies and resolutions, the review of
   each layer with `commit_id` set to the commit the round read, then pushes the fix commits and posts
   the replies of the author, which name their fix commit, and the resolutions. The pull requests
   that do not exist yet open on the first push.
 - The mechanical steps, git and GitHub commands only, run in that script, not in agents: finding the
   layers, preparing the branches of the run, and the publication. A workflow script cannot run a
-  command, so a small agent runs it with its input and its hash, which the script checks. An agent
-  steps in only for a rebase conflict.
+  command, so for Discover and Prepare a small agent runs it with its input and its hash, which the
+  script checks. An agent steps in only for a rebase conflict.
 
 ### Why one push per round
 
@@ -49,6 +51,14 @@ push followed them, so GitHub showed none as outdated, although later rounds had
 (#509, round 1). Pushing the commits of each round before its review and the fixes after it lets
 GitHub mark them as during a review on GitHub. The first push sets each branch to the commits of
 round 1; the next ones only add commits, so they are not forced.
+
+### Why no model copies the ledger
+
+A workflow script has no file system and cannot run a command: to pass data to a command, an agent
+has to copy it. The ledger of the second run on #509 was 22,660 characters. The Haiku agent that ran
+the publish copied it with `"by":"author"` changed to `"by":"reviewer"`, twice, and the script
+refused it on its hash. The workflow now returns the ledger. The Workflow tool writes the result of
+a run to an output file, byte for byte, and the script reads the ledger from that file.
 
 The pull requests look the same as before: one review per round and per pull request posted with
 `event: COMMENT`, the severity prefixes, one thread per finding, the replies and the resolutions.
@@ -66,11 +76,15 @@ and the pushed one: after a rebase with a conflict, or on a `main` that moved.
 - The pushes all happen in the replay, a few seconds apart. Each one starts a CI run that the next
   one cancels (`cancel-in-progress`): only the run of the last push goes to the end. The author agent
   still runs the type-check, the tests and Biome before each local commit.
-- The replay costs no tokens beyond the small agent that starts the script: on the first run of
-  #509, the agents that pushed and replayed cost 805k tokens.
+- The replay costs no tokens: on the first run of #509, the agents that pushed and replayed cost
+  805k tokens. On the second run, the script published three pull requests in 1 min 35 s, the wait
+  for the checks included.
+- Publishing is a step for the agent that ran the workflow, after the run, as posting the summary
+  of the run already was.
 - Each comment points at the commit it was written on. A line that a later round fixed shows as
   outdated, as it would have on GitHub during the rounds.
-- The timeline of a pull request interleaves the commits and the reviews in the order of the run.
+- The timeline of a pull request lists the commits by their date, which is the time of their round,
+  before the reviews of the replay: GitHub sorts the commits of the timeline by date, not by push.
 - In a stack, an upper layer is pushed with commits rebased on the final state of the layers below.
   Between two pushes of the replay, its pull request can show a fix of a lower layer that the lower
   pull request does not show yet. The last push brings every layer to its final state.
@@ -90,8 +104,10 @@ and the pushed one: after a rebase with a conflict, or on a `main` that moved.
 
 - **Keep publishing each round.** Simple, and GitHub shows the real chronology, but it costs a push,
   a CI run and GitHub calls per round, which nobody reads during the run.
-- **Replay after one push.** Fewer CI runs, but GitHub does not mark the comments as outdated, and
-  the timeline shows every commit before the reviews (see "Why one push per round").
+- **Replay after one push.** Fewer CI runs, but GitHub does not mark the comments as outdated (see
+  "Why one push per round").
+- **Publish from the workflow, through an agent that copies the ledger.** The ledger is too long to
+  copy without error (see "Why no model copies the ledger").
 - **Replay with agents.** An agent can push, post and remap lines, but each of its turns reads its
   whole context again: 805k tokens on the first run of #509, for commands whose order the workflow
   already knows.
